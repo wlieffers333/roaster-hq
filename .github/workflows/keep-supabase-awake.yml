@@ -19,11 +19,15 @@ jobs:
           SB_KEY: sb_publishable_StcVI60_FxqWGYRc2je5Pg_JQLsrLli   # same public key as index.html
         run: |
           for attempt in 1 2 3; do
-            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 \
+            code=$(curl -s -o body.txt -w '%{http_code}' --max-time 30 \
               "$SB_URL/rest/v1/settings?select=key&limit=1" \
-              -H "apikey: $SB_KEY" -H "Authorization: Bearer $SB_KEY")
+              -H "apikey: $SB_KEY")
             echo "Attempt $attempt: HTTP $code"
-            if [ "$code" = "200" ]; then echo "Supabase is awake."; exit 0; fi
+            # 2xx = read OK. 401 with code 42501 = the database answered but (correctly) won't
+            # share data without a login. Either way the database ran the request, which counts as activity.
+            if [ "${code:0:1}" = "2" ] || { [ "$code" = "401" ] && grep -q '"42501"' body.txt; }; then
+              echo "Supabase is awake."; exit 0
+            fi
             sleep 20
           done
           echo "::error::Supabase did not respond. The project may be paused: open supabase.com and click Resume project."
