@@ -21,9 +21,9 @@ jobs:
           for attempt in 1 2 3; do
             code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 \
               "$SB_URL/rest/v1/settings?select=key&limit=1" \
-              -H "apikey: $SB_KEY" -H "Authorization: Bearer $SB_KEY")
+              -H "apikey: $SB_KEY")
             echo "Attempt $attempt: HTTP $code"
-            if [ "$code" = "200" ]; then echo "Supabase is awake."; exit 0; fi
+            if [ "${code:0:1}" = "2" ]; then echo "Supabase is awake."; exit 0; fi
             sleep 20
           done
           echo "::error::Supabase did not respond. The project may be paused: open supabase.com and click Resume project."
