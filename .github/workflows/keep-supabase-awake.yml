@@ -19,10 +19,10 @@ jobs:
           SB_KEY: sb_publishable_StcVI60_FxqWGYRc2je5Pg_JQLsrLli   # same public key as index.html
         run: |
           for attempt in 1 2 3; do
-            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 \
+            code=$(curl -s -o body.txt -w '%{http_code}' --max-time 30 \
               "$SB_URL/rest/v1/settings?select=key&limit=1" \
               -H "apikey: $SB_KEY")
-            echo "Attempt $attempt: HTTP $code"
+            echo "Attempt $attempt: HTTP $code $(head -c 300 body.txt)"
             if [ "${code:0:1}" = "2" ]; then echo "Supabase is awake."; exit 0; fi
             sleep 20
           done
