@@ -5090,9 +5090,18 @@ function renderPricingSettings() {
 
 // Base size = the bag a coffee is mainly sold in (12oz by default, or
 // 10/8/6oz for pricier coffees). Bag sizes above the base aren't sold.
-const P_BASE_SIZES = ['12oz', '10oz', '8oz', '6oz'];
+const P_BASE_SIZES = ['12oz', '10oz', '8oz', '6oz', '2lb'];
+const P_BASE_LABEL = { '2lb': '2lb only' };
 function pBase(settings) { return P_BASE_SIZES.includes(settings.base) ? settings.base : '12oz'; }
-function pBaseOz(base) { return parseInt(base, 10); }
+function pBaseOz(base) { return base === '2lb' ? 32 : parseInt(base, 10); }
+// Your own bulk prices (blank = automatic): retail 2lb/5lb and wholesale 2lb/5lb
+const P_OWN_FIELDS = [
+  { key: 'r2lb', size: '2lb', kind: 'retail', label: '2lb retail' },
+  { key: 'r5lb', size: '5lb', kind: 'retail', label: '5lb retail' },
+  { key: 'w2lb', size: '2lb', kind: 'wholesale', label: '2lb wholesale' },
+  { key: 'w5lb', size: '5lb', kind: 'wholesale', label: '5lb wholesale' }
+];
+function pOwn(settings, key) { const v = pNum((settings.own || {})[key]); return v > 0 ? v : null; }
 function pSavedPrice(settings) { return pNum(settings.price !== undefined ? settings.price : settings.price12); }
 
 function pCalc(product, override) {
@@ -5109,22 +5118,48 @@ function pCalc(product, override) {
   const perOz = baseP / baseOz;
   const atLeast = (size, oz) => Math.round(Math.max(cogs[size] / (1 - m), perOz * oz));
   const prices = {};
+  const bulkOnly = base === '2lb';
   ['4oz', '6oz', '8oz', '10oz', '12oz'].forEach(size => {
     const oz = parseInt(size, 10);
-    prices[size] = oz === baseOz ? baseP : (oz < baseOz ? atLeast(size, oz) : null);
+    prices[size] = bulkOnly ? null : (oz === baseOz ? baseP : (oz < baseOz ? atLeast(size, oz) : null));
   });
-  prices['2lb'] = settings.limited ? null : Math.round(perOz * 32 * (1 - pricing.disc2lb / 100));
-  prices['5lb'] = settings.limited ? null : Math.round(perOz * 80 * (1 - pricing.disc5lb / 100));
+  if (bulkOnly) {
+    prices['2lb'] = baseP;
+    prices['5lb'] = null;
+  } else {
+    prices['2lb'] = settings.limited ? null : Math.round(perOz * 32 * (1 - pricing.disc2lb / 100));
+    prices['5lb'] = settings.limited ? null : Math.round(perOz * 80 * (1 - pricing.disc5lb / 100));
+  }
+  const auto = { r2lb: prices['2lb'], r5lb: prices['5lb'] };
+  const custom = {};
+  // Your own retail bulk prices replace the automatic ones (not for "2lb only", where 2lb is the main price)
+  if (!settings.limited && !bulkOnly) {
+    if (pOwn(settings, 'r2lb')) { prices['2lb'] = pOwn(settings, 'r2lb'); custom.r2lb = true; }
+    if (pOwn(settings, 'r5lb')) { prices['5lb'] = pOwn(settings, 'r5lb'); custom.r5lb = true; }
+  }
   const margin = {};
   Object.keys(prices).forEach(k => { if (prices[k]) margin[k] = 1 - cogs[k] / prices[k]; });
   const wm = pricing.wholesaleMargin / 100;
   const wholesale = Math.ceil(((rc.perLb + pPkg('5lb') / 5) / (1 - wm)) * 4) / 4; // nearest $0.25 up
-  // Wholesale bag prices at the wholesale margin, rounded up to the dollar
+  // Wholesale bag prices at the wholesale margin, rounded up to the dollar (or your own)
+  const wsOff = settings.limited && !bulkOnly;
   const wsPrices = {
-    '2lb': settings.limited ? null : Math.ceil(cogs['2lb'] / (1 - wm)),
-    '5lb': settings.limited ? null : Math.ceil(cogs['5lb'] / (1 - wm))
+    '2lb': wsOff ? null : Math.ceil(cogs['2lb'] / (1 - wm)),
+    '5lb': wsOff ? null : Math.ceil(cogs['5lb'] / (1 - wm))
   };
-  return { rc, cogs, base, suggested, yours: yours > 0 ? yours : null, prices, margin, wholesale, wsPrices, settings };
+  auto.w2lb = wsPrices['2lb']; auto.w5lb = wsPrices['5lb'];
+  if (!wsOff) {
+    if (pOwn(settings, 'w2lb')) { wsPrices['2lb'] = pOwn(settings, 'w2lb'); custom.w2lb = true; }
+    if (pOwn(settings, 'w5lb')) { wsPrices['5lb'] = pOwn(settings, 'w5lb'); custom.w5lb = true; }
+  }
+  const wsMargin = {};
+  Object.keys(wsPrices).forEach(k => { if (wsPrices[k]) wsMargin[k] = 1 - cogs[k] / wsPrices[k]; });
+  // Retail should never be cheaper than wholesale for the same bag
+  const warnings = [];
+  ['2lb', '5lb'].forEach(k => {
+    if (prices[k] && wsPrices[k] && prices[k] < wsPrices[k]) warnings.push(`${k} retail ($${prices[k]}) is below ${k} wholesale ($${wsPrices[k]}).`);
+  });
+  return { rc, cogs, base, suggested, yours: yours > 0 ? yours : null, prices, margin, wholesale, wsPrices, wsMargin, auto, custom, warnings, settings };
 }
 
 function pProducts() {
@@ -5149,6 +5184,15 @@ function pricingSetBag(size, value) {
   const v = pNum(value);
   if (v === null || v < 0) { renderPricing(); return; }
   pricing.bags[size] = v;
+  savePricing(); renderPricing();
+}
+
+function pricingSetOwn(key, field, value) {
+  const s = pricing.products[key] || (pricing.products[key] = {});
+  const own = s.own || (s.own = {});
+  const v = pNum(value);
+  if (v > 0) own[field] = Math.round(v * 100) / 100; else delete own[field];
+  if (!Object.keys(own).length) delete s.own;
   savePricing(); renderPricing();
 }
 
@@ -5215,7 +5259,7 @@ function pSizesHTML(r) {
   return BAG_SIZES.map(b => {
     const price = r.prices[b.label];
     if (!price) {
-      const why = b.oz < 32 ? 'not sold' : 'core only';
+      const why = (b.oz < 32 || r.base === '2lb') ? 'not sold' : 'core only';
       return `<div class="pr-size off"><div class="pr-size-label">${b.label}</div><div class="pr-size-price">—</div><div class="pr-size-m">${why}</div></div>`;
     }
     const m = r.margin[b.label];
@@ -5223,8 +5267,37 @@ function pSizesHTML(r) {
       <div class="pr-size-label">${b.label}</div>
       <div class="pr-size-price">$${price}</div>
       <div class="pr-size-m${m < pricing.retailMargin / 100 - 0.05 ? ' low' : ''}">${pPct(m)} margin</div>
+      ${(r.custom && r.custom['r' + b.label]) ? '<div class="pr-size-m">your price</div>' : ''}
     </div>`;
   }).join('');
+}
+
+// Your own 2lb/5lb prices (retail + wholesale); blank = automatic
+function pOwnHTML(p, r) {
+  const s = r.settings || {};
+  const mktFee = (pricing.boothFee + pricing.terminalFee) / 100;
+  const onlineFee = pricing.shopifyFee / 100;
+  const fields = P_OWN_FIELDS.filter(f => !(r.base === '2lb' && f.key === 'r2lb') && !(r.base === '2lb' && f.key === 'r5lb'));
+  const box = f => {
+    const isRetail = f.kind === 'retail';
+    const cur = isRetail ? r.prices[f.size] : r.wsPrices[f.size];
+    const autoV = r.auto[f.key];
+    const off = !cur && !autoV;
+    const m = isRetail ? r.margin[f.size] : r.wsMargin[f.size];
+    const note = off ? 'off (Limited)'
+      : isRetail ? `${pPct(m)} margin · keep ${pPct(m - mktFee)} market / ${pPct(m - onlineFee)} online`
+      : `${pPct(m)} margin`;
+    return `<div class="field-group" style="width:150px;">
+      <span class="field-label">${f.label}</span>
+      <input class="field-input" type="number" min="0" step="1" placeholder="${autoV ? 'Auto $' + autoV : '—'}" value="${pOwn(s, f.key) || ''}" ${off ? 'disabled' : ''} onchange="pricingSetOwn('${p.key}', '${f.key}', this.value)">
+      <span class="maint-sub" style="font-size:0.68rem;">${note}</span>
+    </div>`;
+  };
+  const warn = (r.warnings || []).map(w => `<div class="maint-sub" style="color:var(--red);margin-top:4px;">⚠ ${w}</div>`).join('');
+  return `<div class="pr-controls" style="margin-top:8px;align-items:flex-start;">
+    <div style="width:100%;" class="maint-sub"><b>2lb &amp; 5lb prices</b> · leave blank for automatic</div>
+    ${fields.map(box).join('')}
+  </div>${warn}`;
 }
 
 function pReviewReason(r, s) {
@@ -5253,7 +5326,7 @@ function pCardHTML(p, r, s, reason, editing) {
   const mb = shown.margin[r.base];
   const lossNote = p.type === 'blend' ? `blend avg loss ${r.rc.loss.toFixed(1)}%` : `loss ${r.rc.loss}%`;
   const msg = reason ? `<div class="maint-sub" style="margin-top:8px;color:var(--accent2);">${reason.text}</div>` : '';
-  const baseOpt = b => `<option value="${b}" ${r.base === b ? 'selected' : ''}>${b}</option>`;
+  const baseOpt = b => `<option value="${b}" ${r.base === b ? 'selected' : ''}>${P_BASE_LABEL[b] || b}</option>`;
   return `<div class="maint-card${reason && reason.kind === 'cost' ? ' warn' : ''}" id="${id}">
     <div class="maint-top">
       <div>
@@ -5269,7 +5342,7 @@ function pCardHTML(p, r, s, reason, editing) {
       <span>Wholesale ${shown.wsPrices['2lb'] ? `2lb $${shown.wsPrices['2lb']} · 5lb $${shown.wsPrices['5lb']} · ` : ''}floor ${pMoney(r.wholesale)}/lb</span>
     </div>
     <div class="pr-controls">
-      <div class="field-group" style="width:90px;">
+      <div class="field-group" style="width:110px;">
         <span class="field-label">Sells as</span>
         <select class="field-input" onchange="pricingSetBase('${p.key}', this.value)">${P_BASE_SIZES.map(baseOpt).join('')}</select>
       </div>
@@ -5277,12 +5350,13 @@ function pCardHTML(p, r, s, reason, editing) {
         <span class="field-label">Your ${r.base} price</span>
         <input class="field-input" type="number" min="0" step="1" placeholder="$${r.suggested}" value="${val}" oninput="pricingPreview('${p.key}', this.value)">
       </div>
-      <label class="pr-check"><input type="checkbox" ${s.limited ? 'checked' : ''} onchange="pricingSetFlag('${p.key}', 'limited', this.checked)"> Limited (no 2lb/5lb)</label>
+      ${r.base === '2lb' ? '' : `<label class="pr-check"><input type="checkbox" ${s.limited ? 'checked' : ''} onchange="pricingSetFlag('${p.key}', 'limited', this.checked)"> Limited (no 2lb/5lb)</label>`}
       <button class="btn btn-primary btn-sm" onclick="pricingConfirm('${p.key}')">✓ Confirm price</button>
       ${editing ? `<button class="btn btn-secondary btn-sm" onclick="pricingOpen('${p.key}')">Cancel</button>` : ''}
       ${hideBtn}
     </div>
     <div class="maint-sub" style="margin-top:6px;">Leave the price blank to confirm the suggested $${r.suggested}.</div>
+    ${pOwnHTML(p, r)}
   </div>`;
 }
 
@@ -5293,7 +5367,7 @@ function pRowHTML(p, r, s) {
   };
   const mb = r.margin[r.base];
   return `<tr>
-    <td class="pr-row-name">${mEsc(p.name)}${p.type === 'blend' ? ' <span class="pr-tag">Blend</span>' : ''}${r.base !== '12oz' ? ` <span class="pr-tag">${r.base}</span>` : ''}${s.limited ? ' <span class="pr-tag">Limited</span>' : ''}</td>
+    <td class="pr-row-name">${mEsc(p.name)}${p.type === 'blend' ? ' <span class="pr-tag">Blend</span>' : ''}${r.base !== '12oz' ? ` <span class="pr-tag">${P_BASE_LABEL[r.base] || r.base}</span>` : ''}${(r.warnings || []).length ? ' <span class="pr-tag" style="color:var(--red);">⚠ check</span>' : ''}${s.limited ? ' <span class="pr-tag">Limited</span>' : ''}</td>
     <td class="pr-sm">${cell('4oz')}</td>
     <td>${cell('6oz')}</td>
     <td>${cell('8oz')}</td>
