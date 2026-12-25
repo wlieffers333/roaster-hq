@@ -83,6 +83,17 @@ nav {
   flex: 1;
 }
 
+.attn-box { margin: 0 0 14px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface, #1f1a14); font-family: 'DM Mono', monospace; overflow: hidden; }
+.attn-head { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; font-size: 0.72rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text2); border-bottom: 1px solid var(--border); }
+.attn-head .attn-count { color: var(--accent2); }
+.attn-item { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 16px; font-size: 0.76rem; color: var(--text2); border-bottom: 1px solid var(--border); cursor: pointer; }
+.attn-item:last-child { border-bottom: none; }
+.attn-item:hover { background: rgba(200,155,60,0.06); }
+.attn-item .attn-go { color: var(--text3); white-space: nowrap; font-size: 0.68rem; }
+.attn-item.red { border-left: 3px solid var(--red, #c0533a); }
+.attn-item.amber { border-left: 3px solid var(--accent, #c89b3c); }
+.attn-item.blue { border-left: 3px solid #6b8fb3; }
+.attn-ok { padding: 12px 16px; font-size: 0.76rem; color: var(--text3); }
 .nav-tabs { overflow-x: auto; scrollbar-width: none; }
 .nav-tabs::-webkit-scrollbar { display: none; }
 .nav-tab {
@@ -1277,6 +1288,7 @@ nav {
      DASHBOARD PAGE
 ══════════════════════════════════════ -->
 <div class="page active" id="page-dashboard">
+  <div id="attention-box" class="attn-box"></div>
 
   <!-- Hero stat -->
   <div class="dash-hero">
@@ -2258,19 +2270,7 @@ function updateBackupAge() {
   const label = days === null ? 'No backup yet' : days === 0 ? 'Backed up today' : `Last backup ${days} day${days === 1 ? '' : 's'} ago`;
   const ageEl = document.getElementById('backup-age');
   if (ageEl) { ageEl.textContent = label; ageEl.style.color = (days === null || days > 30) ? 'var(--accent2)' : 'var(--text3)'; }
-  const dash = document.getElementById('page-dashboard');
-  if (!dash) return;
-  let r = document.getElementById('backup-reminder');
-  const due = cloudLoaded && (days === null || days > 30);
-  if (!due) { if (r) r.remove(); return; }
-  if (!r) {
-    r = document.createElement('div');
-    r.id = 'backup-reminder';
-    r.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:0 0 14px;padding:12px 16px;border:1px solid var(--accent);border-radius:10px;background:rgba(200,155,60,0.08);font-family:DM Mono,monospace;font-size:0.75rem;color:var(--text2);';
-    dash.insertBefore(r, dash.firstChild);
-  }
-  r.innerHTML = `<span>💾 ${days === null ? 'You haven\u2019t made a backup yet.' : `It\u2019s been ${days} days since your last backup.`} The free Supabase plan has no automatic backups, so download one now and then.</span>
-    <button class="btn btn-primary btn-sm" onclick="exportData()">⬇ Download backup</button>`;
+  renderAttention();
 }
 
 function importData(input) {
@@ -2329,6 +2329,67 @@ function importData(input) {
   };
   reader.readAsText(file);
   input.value = '';
+}
+
+// Switch to a page from code (the tab buttons pass a click event; this doesn't need one)
+function goToPage(name) {
+  const tab = [...document.querySelectorAll('.nav-tab')].find(t => (t.getAttribute('onclick') || '').includes(`'${name}'`));
+  if (tab) tab.click();
+  window.scrollTo(0, 0);
+}
+
+// ── Needs attention (top of Dashboard) ──
+function renderAttention() {
+  const box = document.getElementById('attention-box');
+  if (!box) return;
+  if (!cloudLoaded) { box.style.display = 'none'; return; }
+  box.style.display = '';
+  const items = [];
+  // 1. Low green coffee
+  inventory.filter(c => !c.archived && stockStatus(c) !== 'ok')
+    .sort((a, b) => (a.stock / (a.threshold || 1)) - (b.stock / (b.threshold || 1)))
+    .forEach(c => items.push({
+      tone: stockStatus(c) === 'critical' ? 'red' : 'amber', page: 'inventory',
+      text: `📦 <b>${mEsc(c.name)}</b>: ${(+c.stock || 0).toFixed(1)} lbs left${c.threshold ? ` (reorder at ${c.threshold} lbs)` : ''}`
+    }));
+  // 2. Maintenance due or coming up
+  (maintenance.tasks || []).map(t => ({ t, st: maintStatus(t) })).filter(x => x.st.state !== 'ok')
+    .sort((a, b) => b.st.pct - a.st.pct)
+    .forEach(({ t, st }) => {
+      const used = maintUsed(t), limit = maintLimit(t), unit = maintUnit(t);
+      items.push({
+        tone: st.state === 'due' ? 'red' : 'amber', page: 'maintenance',
+        text: `🧽 <b>${mEsc(t.name)}</b> ${st.state === 'due' ? `is due (${maintFmt(t, used - limit)} ${unit} over)` : `coming up (${maintFmt(t, limit - used)} ${unit} left)`}`
+      });
+    });
+  // 3. Pricing to review (new coffees, or green cost went up)
+  try {
+    const need = pProducts().filter(p => {
+      const s = pricing.products[p.key] || {};
+      if (s.hidden) return false;
+      return !!pReviewReason(pCalc(p), s);
+    });
+    if (need.length) items.push({
+      tone: 'amber', page: 'pricing',
+      text: `💲 <b>${need.length} coffee${need.length === 1 ? '' : 's'}</b> need${need.length === 1 ? 's' : ''} pricing: ${need.slice(0, 3).map(p => mEsc(p.name)).join(', ')}${need.length > 3 ? '…' : ''}`
+    });
+  } catch (e) { console.error('Attention pricing check', e); }
+  // 4. Saved roast plan waiting
+  try {
+    const q = JSON.parse(localStorage.getItem('rhq-queue') || '[]');
+    if (q.length) items.push({ tone: 'blue', page: 'planner', text: `🔥 You have a <b>saved roast plan</b> (${q.length} item${q.length === 1 ? '' : 's'}) ready to load` });
+  } catch (e) {}
+  // 5. Backup
+  const days = lastBackupAt ? Math.floor((Date.now() - new Date(lastBackupAt).getTime()) / 86400000) : null;
+  if (days === null || days > 30) items.push({
+    tone: 'blue', action: 'exportData()',
+    text: `💾 ${days === null ? 'No backup yet' : `Last backup was ${days} days ago`}: tap to download one (the free Supabase plan has no automatic backups)`
+  });
+
+  const head = `<div class="attn-head"><span>Needs attention</span><span class="attn-count">${items.length ? items.length : ''}</span></div>`;
+  box.innerHTML = head + (items.length
+    ? items.map(it => `<div class="attn-item ${it.tone}" onclick="${it.action ? it.action : `goToPage('${it.page}')`}"><span>${it.text}</span><span class="attn-go">${it.action ? 'Download ↓' : 'View →'}</span></div>`).join('')
+    : `<div class="attn-ok">✓ All good. Nothing needs attention right now.</div>`);
 }
 
 function renderAll() {
@@ -4704,6 +4765,7 @@ function clearPlanner() {
 // ─────────────────────────────────────────
 let roastLog = [];
 function renderDashboard() {
+  renderAttention();
   const now = new Date();
   const thisYear = now.getFullYear();
   const thisMonth = now.getMonth();
