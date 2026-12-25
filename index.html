@@ -94,6 +94,54 @@ nav {
 .attn-item.amber { border-left: 3px solid var(--accent, #c89b3c); }
 .attn-item.blue { border-left: 3px solid #6b8fb3; }
 .attn-ok { padding: 12px 16px; font-size: 0.76rem; color: var(--text3); }
+.ws-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.ws-chip { background: var(--surface2); border: 1px solid var(--border); color: var(--text2); border-radius: 18px; padding: 7px 12px; font-family: 'DM Mono', monospace; font-size: 0.74rem; cursor: pointer; }
+.ws-chip:hover { border-color: var(--accent); }
+.ws-chip.on { background: rgba(212,145,58,0.18); border-color: var(--accent); color: var(--accent2); }
+.ws-chip.new { border-style: dashed; color: var(--accent2); }
+.ws-item { border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; margin-bottom: 10px; background: rgba(0,0,0,0.12); }
+.ws-item-head { display: flex; justify-content: space-between; align-items: center; }
+.ws-line { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.ws-qty { display: inline-flex; align-items: center; border: 1px solid var(--border); border-radius: 18px; overflow: hidden; }
+.ws-qty button { background: var(--surface2); border: none; color: var(--text); width: 36px; height: 34px; font-size: 1.05rem; cursor: pointer; }
+.ws-qty span { min-width: 32px; text-align: center; font-size: 0.9rem; }
+.ws-price { font-size: 0.74rem; color: var(--text3); display: inline-flex; align-items: center; gap: 4px; }
+.ws-price input { width: 72px; background: var(--surface2); border: 1px solid var(--border); border-radius: 6px; color: var(--text); padding: 6px 8px; font-family: 'DM Mono', monospace; }
+.ws-two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.ws-hint, .ws-empty { font-size: 0.74rem; color: var(--text3); padding: 6px 0 12px; }
+.ws-acct-picked { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ws-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 16px; font-size: 0.76rem; color: var(--text2); border-bottom: 1px solid var(--border); }
+.ws-row:last-child { border-bottom: none; }
+.ws-items { color: var(--text2); }
+.ws-due { color: var(--text3); font-size: 0.7rem; }
+.ws-due.soon { color: var(--accent2); }
+.ws-inplan { color: var(--green); font-size: 0.72rem; white-space: nowrap; }
+.ws-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 18px; }
+.ws-stats > div, .ws-acct-nums > div { display: flex; flex-direction: column; }
+.ws-stats > div { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
+.ws-stats b { font-size: 1.15rem; color: var(--accent2); font-weight: 500; }
+.ws-stats span, .ws-acct-nums span { font-size: 0.6rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text3); margin-top: 2px; }
+.ws-section-title { font-size: 0.66rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--text3); margin: 18px 0 8px; }
+.ws-order { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 10px 14px; margin-bottom: 8px; font-size: 0.76rem; }
+.ws-order-acct { font-weight: 500; color: var(--text); margin-bottom: 2px; }
+.ws-order-actions { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.ws-meta { font-size: 0.68rem; color: var(--text3); margin-top: 3px; line-height: 1.5; }
+.ws-pill { font-size: 0.6rem; letter-spacing: 0.08em; text-transform: uppercase; padding: 3px 8px; border-radius: 10px; border: 1px solid var(--border); color: var(--text3); white-space: nowrap; }
+.ws-pill.wait { color: var(--accent2); border-color: rgba(212,145,58,0.5); }
+.ws-pill.plan { color: #8fb0cf; border-color: #4f6f8f; }
+.ws-pill.roasted { color: var(--green); border-color: var(--green2); }
+.ws-pill.quiet { color: #8fb0cf; border-color: #4f6f8f; }
+.ws-paid.on { color: var(--green); }
+.ws-acct { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; margin-bottom: 8px; }
+.ws-acct.quiet { border-left: 3px solid #6b8fb3; }
+.ws-acct-top { display: flex; justify-content: space-between; gap: 14px; padding: 12px 16px; cursor: pointer; flex-wrap: wrap; }
+.ws-acct-name { font-size: 0.86rem; color: var(--text); }
+.ws-acct-nums { display: flex; gap: 18px; text-align: right; }
+.ws-acct-nums b { font-size: 0.86rem; color: var(--accent2); font-weight: 500; }
+.ws-acct-body { padding: 0 16px 12px; }
+#ws-waiting { margin-bottom: 14px; }
+.ws-plan-note { font-size: 0.68rem; color: #8fb0cf; margin-bottom: 8px; }
+@media (max-width: 580px) { .ws-stats { grid-template-columns: repeat(2, 1fr); } .ws-acct-nums { gap: 12px; text-align: left; } .ws-two { grid-template-columns: 1fr; } }
 .nav-tabs { overflow-x: auto; scrollbar-width: none; }
 .nav-tabs::-webkit-scrollbar { display: none; }
 .nav-tab {
@@ -120,9 +168,9 @@ nav {
 .nav-tab.active { color: var(--accent2); border-bottom: 2px solid var(--accent); }
 .nav-tab .tab-icon { font-size: 0.9rem; }
 .io-text { margin-left: 3px; }
-@media (max-width: 1760px) { .io-text, #backup-age { display: none; } }
-@media (max-width: 1500px) { .nav-tab { padding: 0 11px; letter-spacing: 0.07em; } }
-@media (max-width: 1400px) { .nav-tab { padding: 0 6px; gap: 4px; letter-spacing: 0.02em; font-size: 0.64rem; } .brand { min-width: 0; padding: 0 12px; } .brand-name { font-size: 1rem; } .nav-right { padding: 0 8px; } }
+@media (max-width: 1760px) { .io-text, #backup-age { display: none; } .nav-tab { padding: 0 12px; letter-spacing: 0.08em; } }
+@media (max-width: 1500px) { .nav-tab { padding: 0 8px; letter-spacing: 0.04em; } }
+@media (max-width: 1400px) { .nav-tab { padding: 0 5px; gap: 3px; letter-spacing: 0.02em; font-size: 0.64rem; } .brand { min-width: 0; padding: 0 12px; } .brand-name { font-size: 1rem; } .nav-right { padding: 0 8px; } }
 @media (max-width: 1180px) { .nav-tab .tab-text { display: none; } .nav-tab { padding: 0 14px; } }
 
 .nav-right {
@@ -1266,6 +1314,7 @@ nav {
     <button class="nav-tab" onclick="showPage('inventory')" id="tab-inventory"><span class="tab-icon">📦</span><span class="tab-text">Inventory</span></button>
     <button class="nav-tab" onclick="showPage('blends')"><span class="tab-icon">🔀</span><span class="tab-text">Blends</span></button>
     <button class="nav-tab" onclick="showPage('planner')"><span class="tab-icon">🔥</span><span class="tab-text">Roast Planner</span></button>
+    <button class="nav-tab" onclick="showPage('wholesale')"><span class="tab-icon">☕</span><span class="tab-text">Wholesale</span></button>
     <button class="nav-tab" onclick="showPage('history')"><span class="tab-icon">🕘</span><span class="tab-text">History</span></button>
     <button class="nav-tab" onclick="showPage('maintenance')"><span class="tab-icon">🧽</span><span class="tab-text">Maintenance</span></button>
     <button class="nav-tab" onclick="showPage('pricing')"><span class="tab-icon">💲</span><span class="tab-text">Pricing</span></button>
@@ -1409,6 +1458,7 @@ nav {
     </div>
   </div>
   <div id="maint-banner" class="maint-banner" onclick="goToMaintenance()" style="cursor:pointer;"></div>
+  <div id="ws-waiting" class="attn-box" style="display:none;"></div>
   <div id="planner-entries"></div>
   <div id="queue-banner" style="display:none;background:rgba(200,169,110,0.1);border:1px solid rgba(200,169,110,0.3);border-radius:8px;padding:10px 16px;margin-bottom:12px;align-items:center;justify-content:space-between;">
     <div style="font-size:0.75rem;color:var(--accent2);">📋 You have a saved queue</div>
@@ -1488,6 +1538,21 @@ nav {
     </div>
     <div id="gc-batch-out"></div>
   </div>
+</div>
+
+<div class="page" id="page-wholesale">
+  <div class="page-header">
+    <div>
+      <div class="page-title">Wholesale</div>
+      <div class="page-subtitle">Orders and accounts</div>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <label class="btn btn-secondary" style="cursor:pointer;">⬆ Import Shopify orders<input type="file" accept=".json" style="display:none;" onchange="wsImportFile(this)" /></label>
+      <button class="btn btn-secondary" onclick="wsOpenAccountModal()">+ Account</button>
+      <button class="btn btn-primary" onclick="wsOpenOrder()">+ Order</button>
+    </div>
+  </div>
+  <div id="ws-content"></div>
 </div>
 
 <div class="page" id="page-history">
@@ -1671,6 +1736,41 @@ nav {
 </div>
 
 <!-- Add to Planner -->
+<div class="overlay" id="modal-ws-order">
+  <div class="modal" style="max-width:560px">
+    <div class="modal-head">
+      <div class="modal-title" id="ws-order-title">New wholesale order</div>
+      <button class="modal-close" onclick="wsCancelOrder()">✕</button>
+    </div>
+    <div class="modal-body" id="ws-order-body"></div>
+    <div class="modal-foot">
+      <button class="btn btn-secondary" onclick="wsCancelOrder()">Cancel</button>
+      <button class="btn btn-primary" onclick="wsSaveOrder()">Save order</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="modal-ws-account">
+  <div class="modal" style="max-width:440px">
+    <div class="modal-head">
+      <div class="modal-title" id="ws-acct-title">Account</div>
+      <button class="modal-close" onclick="closeModal('modal-ws-account')">✕</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="ws-acct-id" />
+      <div class="form-group"><label class="form-label">Name</label><input class="form-input" id="ws-acct-name" placeholder="e.g. Momelie's Coffee" /></div>
+      <div class="form-group"><label class="form-label">Contact (IG, email, phone)</label><input class="form-input" id="ws-acct-contact" placeholder="@momelies" /></div>
+      <div class="form-group"><label class="form-label">Notes</label><input class="form-input" id="ws-acct-notes" placeholder="Usually 2× Benny's 5lb, pickup Fridays" /></div>
+      <label style="display:flex;gap:8px;align-items:center;font-size:0.76rem;color:var(--text2);"><input type="checkbox" id="ws-acct-remind" /> Remind me when they haven't ordered in a while</label>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" id="ws-acct-delete" onclick="wsDeleteAccount()" style="margin-right:auto;color:var(--red);">Delete</button>
+      <button class="btn btn-secondary" onclick="closeModal('modal-ws-account')">Cancel</button>
+      <button class="btn btn-primary" onclick="wsSaveAccount()">Save</button>
+    </div>
+  </div>
+</div>
+
 <div class="overlay" id="modal-planner-add">
   <div class="modal" style="max-width:420px">
     <div class="modal-head">
@@ -2106,6 +2206,7 @@ async function load() {
       document.getElementById('max-batch').value = maxBatch;
     }
     applyCloudQueue((settingsRows || []).find(s => s.key === 'plannerQueue'));
+    wsLoadSetting((settingsRows || []).find(s => s.key === 'wholesale'));
     const bk = (settingsRows || []).find(s => s.key === 'lastBackup');
     lastBackupAt = bk ? (typeof bk.value === 'string' ? bk.value.replace(/^"|"$/g, '') : bk.value) : null;
     cloudLoaded = true;
@@ -2166,7 +2267,8 @@ function showPage(name) {
   document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
   document.getElementById('page-' + name).classList.add('active');
   event.currentTarget.classList.add('active');
-  if (name === 'planner') { renderPlanner(); updateQueueUI(); }
+  if (name === 'planner') { renderPlanner(); updateQueueUI(); renderWsWaiting(); }
+  if (name === 'wholesale') renderWholesale();
   if (name === 'dashboard') renderDashboard();
   if (name === 'history') renderHistory();
   if (name === 'maintenance') renderMaintenance();
@@ -2243,6 +2345,7 @@ function exportData() {
     maxBatch,
     pricing,
     maintenance,
+    wholesale: wholesaleLoaded ? wholesale : undefined,
     giftCards: (typeof giftCards !== 'undefined' && giftLoaded) ? giftCards : undefined  // reference copy only; not restored on import
   };
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
@@ -2286,7 +2389,7 @@ function importData(input) {
       if (!cloudLoaded) { showToast('⚠️ Not connected to the cloud — reconnect before importing'); input.value = ''; return; }
 
       const confirmed = confirm(
-        'Importing will replace your current inventory, blends, roast history, pricing and maintenance with the contents of this file (gift cards are not changed). ' +
+        'Importing will replace your current inventory, blends, roast history, pricing, maintenance and wholesale with the contents of this file (gift cards are not changed). ' +
         'This cannot be undone. Continue?'
       );
       if (!confirmed) { input.value = ''; return; }
@@ -2307,6 +2410,7 @@ function importData(input) {
       document.getElementById('max-batch').value = maxBatch;
       if (data.pricing && typeof data.pricing === 'object') { pricing = mergePricing(data.pricing); savePricing(); }
       if (data.maintenance && Array.isArray(data.maintenance.tasks)) { maintenance = data.maintenance; ensureMaintenanceTasks(); }
+      if (data.wholesale && Array.isArray(data.wholesale.orders)) { wholesale = { accounts: data.wholesale.accounts || [], orders: data.wholesale.orders }; wholesaleLoaded = true; saveWholesale(); }
 
       const newInventoryIds = new Set(inventory.map(c => c.id));
       const newBlendIds = new Set(blends.map(b => b.id));
@@ -2329,6 +2433,616 @@ function importData(input) {
   };
   reader.readAsText(file);
   input.value = '';
+}
+
+// ─────────────────────────────────────────
+// WHOLESALE — accounts, orders, and the link to the Roast Planner
+// Stored in settings → 'wholesale' as { accounts: [...], orders: [...] }
+// ─────────────────────────────────────────
+const WS_SIZES = [{ label: '12oz', oz: 12 }, { label: '2lb', oz: 32 }, { label: '5lb', oz: 80 }];
+const WS_SOURCES = ['Instagram', 'Email', 'Text', 'Website', 'In person'];
+let wholesale = { accounts: [], orders: [] };
+let wholesaleLoaded = false;
+let wsDraft = null;           // order being created/edited in the modal
+let wsOpenAccount = null;     // account expanded on the Wholesale page
+
+function wsToday() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+function wsDays(dateStr) {
+  if (!dateStr) return null;
+  const a = new Date(dateStr + 'T12:00:00'), b = new Date(wsToday() + 'T12:00:00');
+  return Math.round((b - a) / 86400000);
+}
+function wsFmtDate(dateStr) {
+  if (!dateStr) return '';
+  return new Date(dateStr + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: dateStr.slice(0, 4) === wsToday().slice(0, 4) ? undefined : 'numeric' });
+}
+function wsAgo(dateStr) {
+  const d = wsDays(dateStr);
+  if (d === null) return '';
+  if (d === 0) return 'today';
+  if (d === 1) return 'yesterday';
+  if (d < 0) return `in ${-d} day${d === -1 ? '' : 's'}`;
+  return `${d} days ago`;
+}
+function wsSizeOz(size) { const s = WS_SIZES.find(x => x.label === size) || BAG_SIZES.find(x => x.label === size); return s ? s.oz : 0; }
+function wsMoney(n) { return '$' + (Math.round(n * 100) / 100).toFixed(2).replace(/\.00$/, ''); }
+function wsLbs(n) { return (Math.round(n * 10) / 10).toLocaleString('en-US') + ' lb'; }
+
+function wsLoadSetting(row) {
+  try {
+    const v = row ? (typeof row.value === 'string' ? JSON.parse(row.value) : row.value) : null;
+    if (v && typeof v === 'object') {
+      wholesale = { accounts: Array.isArray(v.accounts) ? v.accounts : [], orders: Array.isArray(v.orders) ? v.orders : [] };
+    }
+    wholesaleLoaded = true;
+  } catch (e) { console.error('Bad wholesale setting', e); wholesaleLoaded = false; }
+}
+
+async function saveWholesale() {
+  if (!cloudLoaded || !wholesaleLoaded) { showToast('⚠️ Not connected — wholesale changes aren\u2019t saved'); return; }
+  try {
+    await sbFetch('settings', {
+      method: 'POST',
+      headers: { 'Prefer': 'resolution=merge-duplicates' },
+      body: JSON.stringify([{ key: 'wholesale', value: JSON.stringify(wholesale) }])
+    });
+  } catch (e) {
+    console.error('Wholesale save failed', e);
+    showToast('⚠️ Wholesale cloud save failed — check connection');
+  }
+}
+
+// Coffees you can put on an order: current single origins and blends
+function wsProducts() {
+  const levelOrder = ['Light', 'Light-Medium', 'Medium', 'Medium-Dark', 'Dark'];
+  const list = [];
+  blends.forEach(b => list.push({ key: 'b:' + b.id, type: 'blend', name: b.name, levels: [] }));
+  inventory.filter(c => !c.archived).forEach(c => list.push({
+    key: 'c:' + c.id, type: 'single', name: c.name,
+    levels: (c.roastProfiles || []).map(p => p.level).sort((a, b) => levelOrder.indexOf(a) - levelOrder.indexOf(b))
+  }));
+  return list;
+}
+function wsNorm(s) {
+  return String(s || '').toLowerCase().replace(/^the\s+/, '').replace(/single origin|wholesale|\b\d+\s?(lb|lbs|oz)\b|bag/g, '')
+    .replace(/[^a-z0-9]+/g, ' ').trim();
+}
+// Match a saved/imported coffee name to one of today's coffees (for "same as last time")
+function wsMatchProduct(item) {
+  const prods = wsProducts();
+  if (item.key) { const p = prods.find(x => x.key === item.key); if (p) return p; }
+  const n = wsNorm(item.name);
+  return prods.find(p => wsNorm(p.name) === n) || prods.find(p => { const pn = wsNorm(p.name); return pn && n && (pn.includes(n) || n.includes(pn)); }) || null;
+}
+function wsAccount(id) { return wholesale.accounts.find(a => a.id === id); }
+function wsAccountOrders(id) { return wholesale.orders.filter(o => o.accountId === id).sort((a, b) => (b.date || '').localeCompare(a.date || '')); }
+function wsItemLabel(it) { return `${it.name}${it.roastLevel ? ' (' + it.roastLevel + ')' : ''}`; }
+function wsItemsSummary(o) { return (o.items || []).map(it => `${mEsc(wsItemLabel(it))} ${it.size} ×${it.qty}`).join(', '); }
+function wsOrderTotal(o) { return (o.items || []).reduce((s, it) => s + (+it.price || 0) * (+it.qty || 0), 0); }
+
+// Price to start with: what this account paid last time for the same bag, else your Pricing tab
+function wsDefaultPrice(accountId, key, name, size, level) {
+  if (accountId) {
+    for (const o of wsAccountOrders(accountId)) {
+      const it = (o.items || []).find(i => i.size === size && (i.key ? i.key === key : wsNorm(i.name) === wsNorm(name)) && (i.roastLevel || null) === (level || null));
+      if (it && it.price) return it.price;
+    }
+  }
+  if ((size === '2lb' || size === '5lb') && key && typeof pCalc === 'function') {
+    try {
+      const prod = pProducts().find(p => p.key === key);
+      const pc = prod ? pCalc(prod) : null;
+      if (pc && pc.wsPrices && pc.wsPrices[size]) return pc.wsPrices[size];
+    } catch (e) {}
+  }
+  return null;
+}
+
+// ── Stats ──
+function wsAccountStats(id) {
+  const orders = wsAccountOrders(id).filter(o => o.status !== 'cancelled');
+  const year = wsToday().slice(0, 4), month = wsToday().slice(0, 7);
+  const st = { orders: orders.length, lbs: 0, lbsYear: 0, lbsMonth: 0, bags: {}, coffees: {}, spent: 0, last: orders[0] ? orders[0].date : null, gap: null, quiet: false };
+  orders.forEach(o => (o.items || []).forEach(it => {
+    const lb = wsSizeOz(it.size) * (+it.qty || 0) / 16;
+    st.lbs += lb;
+    if ((o.date || '').startsWith(year)) st.lbsYear += lb;
+    if ((o.date || '').startsWith(month)) st.lbsMonth += lb;
+    st.bags[it.size] = (st.bags[it.size] || 0) + (+it.qty || 0);
+    st.coffees[it.name] = (st.coffees[it.name] || 0) + lb;
+    st.spent += (+it.price || 0) * (+it.qty || 0);
+  }));
+  // How often they usually order: the middle gap between order days
+  const days = [...new Set(orders.map(o => o.date))].sort();
+  if (days.length >= 3) {
+    const gaps = [];
+    for (let i = 1; i < days.length; i++) gaps.push(Math.round((new Date(days[i]) - new Date(days[i - 1])) / 86400000));
+    gaps.sort((a, b) => a - b);
+    st.gap = Math.max(1, gaps[Math.floor(gaps.length / 2)]);
+    const since = wsDays(st.last);
+    const acct = wsAccount(id);
+    // Long gone (4× their rhythm and 4+ months): call it inactive instead of nagging every day
+    st.inactive = since > Math.max(st.gap * 4, 120);
+    st.quiet = !(acct && acct.noRemind) && !st.inactive && since >= 14 && since > Math.max(st.gap * 1.5, st.gap + 7);
+  }
+  st.top = Object.entries(st.coffees).sort((a, b) => b[1] - a[1]).slice(0, 3).map(x => x[0]);
+  return st;
+}
+
+// ── Planner link ──
+// An order line is "in the plan" when a planner coffee carries it (current planner or saved queue)
+function wsPlanRefs() {
+  const refs = new Set();
+  const scan = items => (items || []).forEach(p => (p.wsOrders || []).forEach(w => refs.add(w.orderId + ':' + w.idx)));
+  scan(plannerItems);
+  try { scan(JSON.parse(localStorage.getItem('rhq-queue') || '[]')); } catch (e) {}
+  return refs;
+}
+function wsOrderInPlan(o, refs) {
+  refs = refs || wsPlanRefs();
+  const todo = (o.items || []).map((it, i) => i).filter(i => !o.items[i].roasted);
+  return todo.length > 0 && todo.every(i => refs.has(o.id + ':' + i));
+}
+function wsWaitingOrders() {
+  return wholesale.orders.filter(o => o.status === 'waiting')
+    .sort((a, b) => (a.needBy || '9999').localeCompare(b.needBy || '9999') || (a.date || '').localeCompare(b.date || ''));
+}
+
+function wsNewPlannerItem(prod, level) {
+  const bags = {}; BAG_SIZES.forEach(bs => { bags[bs.label] = 0; });
+  if (prod.type === 'blend') {
+    const blend = blends.find(b => 'b:' + b.id === prod.key);
+    if (!blend) return null;
+    return { id: genId(), type: 'blend', blendId: blend.id, name: blend.name, components: blend.components.map(c => ({ ...c })), bags, extraOz: 0 };
+  }
+  const coffee = inventory.find(c => 'c:' + c.id === prod.key);
+  if (!coffee) return null;
+  const profile = level && coffee.roastProfiles ? coffee.roastProfiles.find(p => p.level === level) : null;
+  return { id: genId(), type: 'single', coffeeId: coffee.id, name: coffee.name, roastLevel: level || null,
+    loss: profile ? profile.loss : (coffee.defaultLoss || 18), maxBatch: coffee.maxBatch || null, bags, extraOz: 0 };
+}
+
+function wsAddOrderToPlan(orderId, quiet) {
+  const o = wholesale.orders.find(x => x.id === orderId);
+  if (!o) return 0;
+  const refs = wsPlanRefs();
+  let added = 0, missing = [];
+  (o.items || []).forEach((it, idx) => {
+    if (it.roasted || refs.has(o.id + ':' + idx)) return;
+    const prod = wsMatchProduct(it);
+    if (!prod) { missing.push(it.name); return; }
+    const level = it.roastLevel || null;
+    let p = plannerItems.find(x => !x.testRoast && (prod.type === 'blend'
+      ? (x.type === 'blend' && 'b:' + x.blendId === prod.key)
+      : (x.type === 'single' && 'c:' + x.coffeeId === prod.key && (x.roastLevel || null) === level)));
+    if (!p) { p = wsNewPlannerItem(prod, level); if (!p) { missing.push(it.name); return; } plannerItems.push(p); }
+    if (!p.bags) p.bags = {};
+    p.bags[it.size] = (p.bags[it.size] || 0) + (+it.qty || 0);
+    (p.wsOrders || (p.wsOrders = [])).push({ orderId: o.id, idx, account: (wsAccount(o.accountId) || {}).name || 'Wholesale', size: it.size, qty: +it.qty || 0, needBy: o.needBy || null });
+    added++;
+  });
+  if (missing.length) showToast(`Couldn\u2019t find ${missing.join(', ')} in your coffees — add it by hand`);
+  if (!quiet) { renderPlanner(); renderSummary(); checkForCombineOpportunity(); renderWsWaiting(); renderAttention(); }
+  return added;
+}
+function wsAddAllToPlan() {
+  const refs = wsPlanRefs();
+  let n = 0;
+  wsWaitingOrders().filter(o => !wsOrderInPlan(o, refs)).forEach(o => { if (wsAddOrderToPlan(o.id, true)) n++; });
+  renderPlanner(); renderSummary(); checkForCombineOpportunity(); renderWsWaiting(); renderAttention();
+  showToast(n ? `Added ${n} order${n === 1 ? '' : 's'} to the plan` : 'Nothing new to add');
+}
+function wsGoPlanner() { goToPage('planner'); }
+
+// Called from executeRoast with the items that were just roasted
+function wsMarkRoasted(active) {
+  if (!wholesaleLoaded) return;
+  const today = wsToday();
+  let changed = false;
+  (active || []).forEach(p => (p.wsOrders || []).forEach(w => {
+    const o = wholesale.orders.find(x => x.id === w.orderId);
+    if (!o || !o.items[w.idx]) return;
+    o.items[w.idx].roasted = today;
+    if (o.status === 'waiting' && o.items.every(it => it.roasted)) { o.status = 'roasted'; o.roastedAt = today; }
+    changed = true;
+  }));
+  if (changed) saveWholesale();
+}
+
+// Waiting list at the top of the Roast Planner
+function renderWsWaiting() {
+  const box = document.getElementById('ws-waiting');
+  if (!box) return;
+  const waiting = wsWaitingOrders();
+  if (!waiting.length) { box.style.display = 'none'; box.innerHTML = ''; return; }
+  const refs = wsPlanRefs();
+  const notIn = waiting.filter(o => !wsOrderInPlan(o, refs)).length;
+  box.style.display = '';
+  box.innerHTML = `<div class="attn-head"><span>Wholesale orders waiting</span>${notIn ? `<button class="btn btn-primary btn-sm" onclick="wsAddAllToPlan()">Add all (${notIn})</button>` : '<span class="attn-count">All in the plan ✓</span>'}</div>` +
+    waiting.map(o => {
+      const a = wsAccount(o.accountId) || { name: '?' };
+      const inPlan = wsOrderInPlan(o, refs);
+      const due = o.needBy ? wsDays(o.needBy) : null;
+      const dueTxt = o.needBy ? `<span class="ws-due ${due >= -1 ? 'soon' : ''}">need by ${wsFmtDate(o.needBy)}</span>` : '';
+      return `<div class="ws-row"><div><b>${mEsc(a.name)}</b> <span class="ws-items">${wsItemsSummary(o)}</span> ${dueTxt}</div>
+        ${inPlan ? '<span class="ws-inplan">In plan ✓</span>' : `<button class="btn btn-secondary btn-sm" onclick="wsAddOrderToPlan('${o.id}')">Add to plan</button>`}</div>`;
+    }).join('');
+}
+
+// "Pack for" list on the batch sheet
+function buildPackForHTML(active, forPrint, standaloneDate) {
+  const groups = {};
+  const order = [];
+  (active || []).forEach(p => (p.wsOrders || []).forEach(w => {
+    if (!groups[w.account]) { groups[w.account] = { lines: [], needBy: w.needBy }; order.push(w.account); }
+    const label = (p.type === 'single' && p.roastLevel) ? `${p.name} (${p.roastLevel})` : p.name;
+    groups[w.account].lines.push(`${label} ${w.size} ×${w.qty}`);
+    if (w.needBy && (!groups[w.account].needBy || w.needBy < groups[w.account].needBy)) groups[w.account].needBy = w.needBy;
+  }));
+  if (!order.length) return '';
+  // What's left over after wholesale goes to retail / market
+  const rest = [];
+  (active || []).forEach(p => {
+    const ws = {};
+    (p.wsOrders || []).forEach(w => { ws[w.size] = (ws[w.size] || 0) + w.qty; });
+    BAG_SIZES.forEach(bs => {
+      const n = (p.bags[bs.label] || 0) - (ws[bs.label] || 0);
+      if (n > 0) rest.push(`${(p.type === 'single' && p.roastLevel) ? `${p.name} (${p.roastLevel})` : p.name} ${bs.label} ×${n}`);
+    });
+  });
+  const textColor = forPrint ? '#000' : 'var(--text)';
+  const subColor = forPrint ? '#000' : 'var(--text3)';
+  const box = forPrint ? `<span style="display:inline-block;width:13px;height:13px;border:1.5px solid #000;border-radius:2px;flex-shrink:0;box-sizing:border-box;margin-top:2px;"></span>` : '';
+  const rows = order.map(name => {
+    const g = groups[name];
+    return `<div style="display:flex;gap:${forPrint ? '10px' : '8px'};align-items:flex-start;padding:6px 0;border-bottom:1px solid ${forPrint ? '#000' : 'rgba(0,0,0,0.06)'};">
+      ${box}<div style="flex:1;"><div style="font-weight:bold;font-size:0.82rem;color:${textColor};">${mEsc(name)}${g.needBy ? `<span style="font-weight:normal;font-size:0.7rem;color:${subColor};"> · need by ${wsFmtDate(g.needBy)}</span>` : ''}</div>
+      <div style="font-size:0.76rem;color:${textColor};margin-top:2px;">${g.lines.map(mEsc).join('<br>')}</div></div></div>`;
+  }).join('');
+  const restRow = rest.length ? `<div style="padding:6px 0;font-size:0.74rem;color:${subColor};"><b>Retail / market:</b> ${rest.map(mEsc).join(', ')}</div>` : '';
+  if (standaloneDate) {
+    return `<div class="tp-page">
+      <div style="border-bottom:2px solid #000;padding-bottom:8px;margin-bottom:10px;">
+        <div style="font-size:1rem;font-weight:bold;letter-spacing:0.06em;text-transform:uppercase;color:#000;">Pack For</div>
+        <div style="font-size:0.7rem;color:#000;margin-top:2px;">${standaloneDate}</div>
+      </div>${rows}${restRow}</div>`;
+  }
+  return `<div style="margin-top:16px;padding-top:14px;border-top:2px solid ${textColor};">
+    <div style="font-size:0.85rem;font-weight:bold;letter-spacing:0.06em;text-transform:uppercase;color:${textColor};margin-bottom:8px;">Pack For</div>${rows}${restRow}</div>`;
+}
+
+// ── Order modal ──
+function wsOpenOrder(opts) {
+  opts = opts || {};
+  if (!wholesaleLoaded) { showToast('⚠️ Not connected — try again once the cloud loads'); return; }
+  if (opts.orderId) {
+    const o = wholesale.orders.find(x => x.id === opts.orderId);
+    if (!o) return;
+    wsDraft = JSON.parse(JSON.stringify(o));
+    wsDraft._editing = true;
+    wsDraft._search = '';
+  } else {
+    wsDraft = { id: null, accountId: opts.accountId || null, _search: '', date: wsToday(), needBy: '', source: '', note: '', items: [{ key: null, name: '', roastLevel: null, size: '', qty: 1, price: null }] };
+    if (opts.repeat && opts.accountId) wsFillLast(true);
+  }
+  document.getElementById('ws-order-title').textContent = wsDraft._editing ? 'Edit wholesale order' : 'New wholesale order';
+  wsRenderOrderModal();
+  openModal('modal-ws-order');
+}
+function wsFillLast(silent) {
+  const last = wsAccountOrders(wsDraft.accountId)[0];
+  if (!last) { if (!silent) showToast('No earlier orders for this account'); return; }
+  const items = [];
+  (last.items || []).forEach(it => {
+    const prod = wsMatchProduct(it);
+    if (!prod) return;
+    items.push({ key: prod.key, name: prod.name, roastLevel: prod.levels.includes(it.roastLevel) ? it.roastLevel : null, size: WS_SIZES.some(s => s.label === it.size) ? it.size : '', qty: +it.qty || 1, price: it.price || null });
+  });
+  if (!items.length) { if (!silent) showToast('Their last order\u2019s coffees aren\u2019t in your current list'); return; }
+  wsDraft.items = items;
+  if (!wsDraft.source && last.source) wsDraft.source = last.source;
+  if (!silent) wsRenderOrderModal();
+}
+function wsChip(label, on, onclick, extra) {
+  return `<button type="button" class="ws-chip ${on ? 'on' : ''} ${extra || ''}" onclick="${onclick}">${label}</button>`;
+}
+function wsRenderOrderModal() {
+  const d = wsDraft;
+  const body = document.getElementById('ws-order-body');
+  const acct = d.accountId ? wsAccount(d.accountId) : null;
+  let acctHTML;
+  if (acct) {
+    const hasPrev = wsAccountOrders(acct.id).some(o => o.id !== d.id);
+    acctHTML = `<div class="ws-acct-picked">${wsChip(mEsc(acct.name) + ' ✕', true, 'wsPickAccount(null)')}
+      ${!d._editing && hasPrev ? `<button type="button" class="btn btn-secondary btn-sm" onclick="wsFillLast()">↻ Same as last time</button>` : ''}</div>`;
+  } else {
+    const q = (d._search || '').trim().toLowerCase();
+    const recent = [...wholesale.accounts].map(a => ({ a, last: (wsAccountOrders(a.id)[0] || {}).date || '' }))
+      .sort((x, y) => y.last.localeCompare(x.last)).map(x => x.a);
+    const matches = (q ? recent.filter(a => a.name.toLowerCase().includes(q)) : recent).slice(0, 8);
+    const exact = q && wholesale.accounts.some(a => a.name.toLowerCase() === q);
+    acctHTML = `<input class="form-input" id="ws-acct-search" placeholder="Type a name…" value="${mEsc(d._search || '')}" oninput="wsDraft._search=this.value; wsRenderOrderModal(); const el=document.getElementById('ws-acct-search'); el.focus(); el.setSelectionRange(el.value.length, el.value.length);" autocomplete="off" />
+      <div class="ws-chips">${matches.map(a => wsChip(mEsc(a.name), false, `wsPickAccount('${a.id}')`)).join('')}
+      ${q && !exact ? wsChip('+ New: ' + mEsc(d._search.trim()), false, 'wsNewAccountFromSearch()', 'new') : ''}</div>`;
+  }
+  const prods = wsProducts();
+  const itemsHTML = d.items.map((it, i) => {
+    const prod = it.key ? prods.find(p => p.key === it.key) : null;
+    const coffeeRow = prod
+      ? `<div class="ws-chips">${wsChip(mEsc(prod.name) + ' ✕', true, `wsSetItem(${i},'key',null)`)}</div>`
+      : `<div class="ws-chips">${prods.map(p => wsChip(mEsc(p.name), false, `wsSetItem(${i},'key','${p.key}')`)).join('') || '<span class="ws-hint">Add coffees in Inventory or Blends first</span>'}</div>`;
+    const levels = prod && prod.levels.length ? `<div class="ws-chips">${prod.levels.map(l => wsChip(l, it.roastLevel === l, `wsSetItem(${i},'roastLevel','${l}')`)).join('')}</div>` : '';
+    return `<div class="ws-item">
+      <div class="ws-item-head"><span class="form-label">${d.items.length > 1 ? 'Coffee ' + (i + 1) : 'Coffee'}</span>${d.items.length > 1 ? `<button type="button" class="btn-ghost" onclick="wsRemoveItem(${i})">✕</button>` : ''}</div>
+      ${coffeeRow}${levels}
+      <div class="ws-line">
+        <div class="ws-chips">${WS_SIZES.map(s => wsChip(s.label, it.size === s.label, `wsSetItem(${i},'size','${s.label}')`)).join('')}</div>
+        <div class="ws-qty"><button type="button" onclick="wsSetItem(${i},'qty',${Math.max(1, (+it.qty || 1) - 1)})">−</button><span>${it.qty}</span><button type="button" onclick="wsSetItem(${i},'qty',${(+it.qty || 1) + 1})">+</button></div>
+        <label class="ws-price">$<input type="number" min="0" step="0.5" placeholder="price" value="${it.price ?? ''}" onchange="wsDraft.items[${i}].price = this.value === '' ? null : +this.value" /> /bag</label>
+      </div></div>`;
+  }).join('');
+  body.innerHTML = `
+    <div class="form-group"><label class="form-label">Account</label>${acctHTML}</div>
+    ${itemsHTML}
+    <button type="button" class="btn btn-secondary btn-sm" onclick="wsAddItem()" style="margin-bottom:14px;">+ Another coffee</button>
+    <div class="form-group"><label class="form-label">Where it came from</label>
+      <div class="ws-chips">${WS_SOURCES.map(s => wsChip(s, d.source === s, `wsDraft.source = wsDraft.source === '${s}' ? '' : '${s}'; wsRenderOrderModal()`)).join('')}</div></div>
+    <div class="ws-two">
+      <div class="form-group"><label class="form-label">Need by (optional)</label><input class="form-input" type="date" value="${d.needBy || ''}" onchange="wsDraft.needBy=this.value" /></div>
+      <div class="form-group"><label class="form-label">Order date</label><input class="form-input" type="date" value="${d.date || ''}" onchange="wsDraft.date=this.value" /></div>
+    </div>
+    <div class="form-group"><label class="form-label">Note (optional)</label><input class="form-input" value="${mEsc(d.note || '')}" onchange="wsDraft.note=this.value" placeholder="e.g. pickup Saturday" /></div>
+    ${d._editing ? `<div class="ws-chips">${wsChip(d.paid ? 'Paid ✓' : 'Not paid', d.paid, 'wsDraft.paid=!wsDraft.paid; wsRenderOrderModal()')}</div>` : ''}`;
+}
+function wsPickAccount(id) {
+  wsDraft.accountId = id; wsDraft._search = '';
+  // refresh prices for the account
+  wsDraft.items.forEach(it => { if (it.key && it.size && !it._priceTouched) it.price = wsDefaultPrice(id, it.key, it.name, it.size, it.roastLevel) ?? it.price; });
+  wsRenderOrderModal();
+}
+function wsNewAccountFromSearch() {
+  const name = (wsDraft._search || '').trim();
+  if (!name) return;
+  const a = { id: genId(), name, contact: '', notes: '', createdAt: wsToday() };
+  wholesale.accounts.push(a);
+  wsDraft._newAccount = a.id;
+  wsPickAccount(a.id);
+}
+function wsSetItem(i, field, val) {
+  const it = wsDraft.items[i];
+  if (!it) return;
+  it[field] = val;
+  if (field === 'key') {
+    const prod = val ? wsProducts().find(p => p.key === val) : null;
+    it.name = prod ? prod.name : '';
+    it.roastLevel = prod && prod.levels.length === 1 ? prod.levels[0] : null;
+  }
+  if (['key', 'size', 'roastLevel'].includes(field) && it.key && it.size) it.price = wsDefaultPrice(wsDraft.accountId, it.key, it.name, it.size, it.roastLevel);
+  wsRenderOrderModal();
+}
+function wsAddItem() { wsDraft.items.push({ key: null, name: '', roastLevel: null, size: '', qty: 1, price: null }); wsRenderOrderModal(); }
+function wsRemoveItem(i) { wsDraft.items.splice(i, 1); wsRenderOrderModal(); }
+function wsCancelOrder() {
+  // drop an account made in this modal if the order wasn't saved
+  if (wsDraft && wsDraft._newAccount && !wholesale.orders.some(o => o.accountId === wsDraft._newAccount)) {
+    wholesale.accounts = wholesale.accounts.filter(a => a.id !== wsDraft._newAccount);
+  }
+  wsDraft = null;
+  closeModal('modal-ws-order');
+}
+function wsSaveOrder() {
+  const d = wsDraft;
+  if (!d.accountId) { showToast('Pick an account first'); return; }
+  const prods = wsProducts();
+  for (const it of d.items) {
+    if (!it.key && !it.name) { showToast('Pick a coffee for every line'); return; }
+    if (!it.size) { showToast(`Pick a bag size for ${it.name || 'each coffee'}`); return; }
+    const prod = it.key ? prods.find(p => p.key === it.key) : null;
+    if (prod && prod.levels.length > 1 && !it.roastLevel) { showToast(`Pick a roast level for ${prod.name}`); return; }
+  }
+  const clean = { ...d };
+  delete clean._editing; delete clean._search; delete clean._newAccount;
+  clean.items = d.items.map(it => ({ key: it.key || null, name: it.name, roastLevel: it.roastLevel || null, size: it.size, qty: Math.max(1, +it.qty || 1), price: it.price === null || it.price === '' || it.price === undefined ? null : +it.price, ...(it.roasted ? { roasted: it.roasted } : {}) }));
+  if (d._editing) {
+    const i = wholesale.orders.findIndex(o => o.id === d.id);
+    if (i >= 0) wholesale.orders[i] = clean;
+  } else {
+    clean.id = genId(); clean.status = 'waiting'; clean.paid = false;
+    wholesale.orders.push(clean);
+  }
+  saveWholesale();
+  wsDraft = null;
+  closeModal('modal-ws-order');
+  renderWholesale(); renderWsWaiting(); renderAttention();
+  showToast(d._editing ? 'Order updated' : '✅ Order saved — it\u2019s waiting in the Roast Planner');
+}
+
+// ── Order actions ──
+function wsSetStatus(id, status) {
+  const o = wholesale.orders.find(x => x.id === id);
+  if (!o) return;
+  o.status = status;
+  if (status === 'delivered') o.deliveredAt = wsToday();
+  if (status === 'waiting') { delete o.roastedAt; delete o.deliveredAt; (o.items || []).forEach(it => delete it.roasted); }
+  saveWholesale(); renderWholesale(); renderWsWaiting(); renderAttention();
+}
+function wsTogglePaid(id) {
+  const o = wholesale.orders.find(x => x.id === id);
+  if (!o) return;
+  o.paid = !o.paid;
+  saveWholesale(); renderWholesale(); renderAttention();
+}
+function wsDeleteOrder(id) {
+  if (!confirm('Delete this order?')) return;
+  wholesale.orders = wholesale.orders.filter(o => o.id !== id);
+  // unlink from the planner
+  plannerItems.forEach(p => { if (p.wsOrders) p.wsOrders = p.wsOrders.filter(w => w.orderId !== id); });
+  saveWholesale(); renderWholesale(); renderWsWaiting(); renderAttention();
+}
+
+// ── Accounts ──
+function wsOpenAccountModal(id) {
+  const a = id ? wsAccount(id) : { id: null, name: '', contact: '', notes: '', noRemind: false };
+  if (!a) return;
+  document.getElementById('ws-acct-title').textContent = id ? 'Edit account' : 'New account';
+  document.getElementById('ws-acct-id').value = id || '';
+  document.getElementById('ws-acct-name').value = a.name || '';
+  document.getElementById('ws-acct-contact').value = a.contact || '';
+  document.getElementById('ws-acct-notes').value = a.notes || '';
+  document.getElementById('ws-acct-remind').checked = !a.noRemind;
+  document.getElementById('ws-acct-delete').style.display = id ? '' : 'none';
+  openModal('modal-ws-account');
+}
+function wsSaveAccount() {
+  if (!wholesaleLoaded) { showToast('⚠️ Not connected'); return; }
+  const id = document.getElementById('ws-acct-id').value;
+  const name = document.getElementById('ws-acct-name').value.trim();
+  if (!name) { showToast('Give the account a name'); return; }
+  const fields = { name, contact: document.getElementById('ws-acct-contact').value.trim(), notes: document.getElementById('ws-acct-notes').value.trim(), noRemind: !document.getElementById('ws-acct-remind').checked };
+  if (id) Object.assign(wsAccount(id), fields);
+  else wholesale.accounts.push({ id: genId(), createdAt: wsToday(), ...fields });
+  saveWholesale(); closeModal('modal-ws-account'); renderWholesale(); renderAttention();
+}
+function wsDeleteAccount() {
+  const id = document.getElementById('ws-acct-id').value;
+  const n = wholesale.orders.filter(o => o.accountId === id).length;
+  if (!confirm(n ? `Delete this account and its ${n} order${n === 1 ? '' : 's'}?` : 'Delete this account?')) return;
+  wholesale.accounts = wholesale.accounts.filter(a => a.id !== id);
+  wholesale.orders = wholesale.orders.filter(o => o.accountId !== id);
+  if (wsOpenAccount === id) wsOpenAccount = null;
+  saveWholesale(); closeModal('modal-ws-account'); renderWholesale(); renderWsWaiting(); renderAttention();
+}
+function wsToggleAccount(id) { wsOpenAccount = wsOpenAccount === id ? null : id; renderWholesale(); }
+
+// ── Import orders from a Shopify file ──
+function wsImportFile(input) {
+  const file = input.files[0];
+  if (!file) return;
+  if (!wholesaleLoaded || !cloudLoaded) { showToast('⚠️ Not connected — reconnect before importing'); input.value = ''; return; }
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const data = JSON.parse(e.target.result);
+      if (data.kind !== 'roaster-hq-wholesale-import' || !Array.isArray(data.orders)) { showToast('That isn\u2019t a wholesale orders file'); return; }
+      const idMap = {};
+      let newAccts = 0, newOrders = 0, skipped = 0;
+      (data.accounts || []).forEach(src => {
+        let a = wholesale.accounts.find(x => (src.shopifyId && x.shopifyId === src.shopifyId) || x.name.toLowerCase() === String(src.name).toLowerCase());
+        if (!a) { a = { id: genId(), name: src.name, contact: src.contact || '', notes: '', createdAt: wsToday(), shopifyId: src.shopifyId || null }; wholesale.accounts.push(a); newAccts++; }
+        else if (src.shopifyId && !a.shopifyId) a.shopifyId = src.shopifyId;
+        if (!a.contact && src.contact) a.contact = src.contact;
+        idMap[src.ref] = a.id;
+      });
+      const have = new Set(wholesale.orders.filter(o => o.shopifyName).map(o => o.shopifyName));
+      data.orders.forEach(src => {
+        if (!idMap[src.accountRef] || (src.shopifyName && have.has(src.shopifyName))) { skipped++; return; }
+        wholesale.orders.push({ id: genId(), accountId: idMap[src.accountRef], date: src.date, needBy: '', source: 'Website', note: '',
+          status: 'delivered', paid: !!src.paid, shopifyName: src.shopifyName || null,
+          items: (src.items || []).map(it => ({ key: null, name: it.name, roastLevel: it.roastLevel || null, size: it.size, qty: +it.qty || 1, price: it.price ?? null })) });
+        newOrders++;
+      });
+      saveWholesale(); renderWholesale(); renderAttention();
+      showToast(`✅ Imported ${newOrders} order${newOrders === 1 ? '' : 's'}${newAccts ? ` and ${newAccts} account${newAccts === 1 ? '' : 's'}` : ''}${skipped ? ` (${skipped} already here)` : ''}`);
+    } catch (err) { console.error(err); showToast('Couldn\u2019t read that file'); }
+    input.value = '';
+  };
+  reader.readAsText(file);
+}
+
+// ── Wholesale page ──
+function renderWholesale() {
+  const page = document.getElementById('ws-content');
+  if (!page) return;
+  if (!wholesaleLoaded) { page.innerHTML = '<div class="empty"><div class="empty-title">Waiting for the cloud…</div></div>'; return; }
+  const refs = wsPlanRefs();
+  const all = wholesale.orders.filter(o => o.status !== 'cancelled');
+  const year = wsToday().slice(0, 4), month = wsToday().slice(0, 7);
+  const lbsOf = list => list.reduce((s, o) => s + (o.items || []).reduce((t, it) => t + wsSizeOz(it.size) * (+it.qty || 0) / 16, 0), 0);
+  const open = all.filter(o => o.status === 'waiting' || o.status === 'roasted');
+  const unpaid = all.filter(o => o.status === 'delivered' && !o.paid);
+  const statusPill = o => o.status === 'roasted' ? '<span class="ws-pill roasted">Roasted · ready to deliver</span>'
+    : wsOrderInPlan(o, refs) ? '<span class="ws-pill plan">In roast plan</span>' : '<span class="ws-pill wait">Waiting to roast</span>';
+  const orderCard = (o, showAcct) => {
+    const a = wsAccount(o.accountId) || { name: '?' };
+    const total = wsOrderTotal(o);
+    return `<div class="ws-order">
+      <div class="ws-order-main">
+        ${showAcct ? `<div class="ws-order-acct">${mEsc(a.name)}</div>` : ''}
+        <div class="ws-items">${wsItemsSummary(o)}</div>
+        <div class="ws-meta">${wsFmtDate(o.date)}${o.source ? ' · ' + mEsc(o.source) : ''}${o.needBy ? ` · <span class="ws-due ${wsDays(o.needBy) >= -1 && o.status === 'waiting' ? 'soon' : ''}">need by ${wsFmtDate(o.needBy)}</span>` : ''}${total ? ' · ' + wsMoney(total) : ''}${o.note ? ' · ' + mEsc(o.note) : ''}</div>
+      </div>
+      <div class="ws-order-actions">
+        ${o.status === 'delivered' ? '' : statusPill(o)}
+        ${o.status !== 'delivered' ? `<button class="btn btn-secondary btn-sm" onclick="wsSetStatus('${o.id}','delivered')">Delivered ✓</button>` : ''}
+        <button class="btn btn-sm ${o.paid ? 'btn-secondary' : 'btn-ghost'} ws-paid ${o.paid ? 'on' : ''}" onclick="wsTogglePaid('${o.id}')">${o.paid ? 'Paid ✓' : 'Mark paid'}</button>
+        <button class="btn-ghost" title="Edit" onclick="wsOpenOrder({orderId:'${o.id}'})">✎</button>
+        <button class="btn-ghost" title="Delete" onclick="wsDeleteOrder('${o.id}')">✕</button>
+      </div></div>`;
+  };
+  const accts = wholesale.accounts.map(a => ({ a, st: wsAccountStats(a.id) }))
+    .sort((x, y) => (y.st.last || '').localeCompare(x.st.last || '') || x.a.name.localeCompare(y.a.name));
+  const acctCard = ({ a, st }) => {
+    const openNow = wsOpenAccount === a.id;
+    const bagTxt = WS_SIZES.concat(BAG_SIZES.filter(b => !WS_SIZES.some(w => w.label === b.label))).filter(s => st.bags[s.label]).map(s => `${st.bags[s.label]}×${s.label}`).join(', ');
+    const history = openNow ? wsAccountOrders(a.id).map(o => orderCard(o, false)).join('') : '';
+    return `<div class="ws-acct ${st.quiet ? 'quiet' : ''}">
+      <div class="ws-acct-top" onclick="wsToggleAccount('${a.id}')">
+        <div>
+          <div class="ws-acct-name">${mEsc(a.name)}${st.quiet ? ' <span class="ws-pill quiet">Quiet lately</span>' : ''}${st.inactive ? ' <span class="ws-pill off">Inactive</span>' : ''}${a.noRemind ? ' <span class="ws-pill off">No reminders</span>' : ''}</div>
+          <div class="ws-meta">${st.last ? `Last order ${wsAgo(st.last)} (${wsFmtDate(st.last)})` : 'No orders yet'}${st.gap ? ` · usually every ${st.gap} days` : ''}${a.contact ? ' · ' + mEsc(a.contact) : ''}</div>
+          ${st.top.length ? `<div class="ws-meta">Usually: ${st.top.map(mEsc).join(', ')}</div>` : ''}
+        </div>
+        <div class="ws-acct-nums"><div><b>${wsLbs(st.lbsMonth)}</b><span>this month</span></div><div><b>${wsLbs(st.lbsYear)}</b><span>${year}</span></div><div><b>${wsLbs(st.lbs)}</b><span>all time</span></div></div>
+      </div>
+      ${openNow ? `<div class="ws-acct-body">
+        <div class="ws-meta" style="margin-bottom:8px;">${st.orders} order${st.orders === 1 ? '' : 's'}${bagTxt ? ' · ' + bagTxt : ''}${st.spent ? ' · ' + wsMoney(st.spent) + ' total' : ''}${a.notes ? '<br>📝 ' + mEsc(a.notes) : ''}</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+          <button class="btn btn-primary btn-sm" onclick="wsOpenOrder({accountId:'${a.id}'})">+ Order</button>
+          ${st.orders ? `<button class="btn btn-secondary btn-sm" onclick="wsOpenOrder({accountId:'${a.id}', repeat:true})">↻ Same as last time</button>` : ''}
+          <button class="btn btn-secondary btn-sm" onclick="wsOpenAccountModal('${a.id}')">Edit account</button>
+        </div>${history}</div>` : ''}
+    </div>`;
+  };
+  page.innerHTML = `
+    <div class="ws-stats">
+      <div><b>${wsLbs(lbsOf(all.filter(o => (o.date || '').startsWith(month))))}</b><span>this month</span></div>
+      <div><b>${wsLbs(lbsOf(all.filter(o => (o.date || '').startsWith(year))))}</b><span>${year}</span></div>
+      <div><b>${open.length}</b><span>open orders</span></div>
+      <div><b>${wholesale.accounts.length}</b><span>accounts</span></div>
+    </div>
+    <div class="ws-section-title">Open orders</div>
+    ${open.length ? open.sort((x, y) => (x.needBy || '9999').localeCompare(y.needBy || '9999') || (x.date || '').localeCompare(y.date || '')).map(o => orderCard(o, true)).join('') : '<div class="ws-empty">No open orders. Tap “+ Order” when one comes in.</div>'}
+    ${unpaid.length ? `<div class="ws-section-title">Delivered, not paid</div>${unpaid.map(o => orderCard(o, true)).join('')}` : ''}
+    <div class="ws-section-title">Accounts</div>
+    ${accts.length ? accts.map(acctCard).join('') : '<div class="ws-empty">No accounts yet.</div>'}`;
+}
+
+// Lines for the Dashboard's Needs attention box
+function wsAttentionItems() {
+  if (!wholesaleLoaded) return [];
+  const items = [];
+  const refs = wsPlanRefs();
+  const waiting = wsWaitingOrders();
+  const notIn = waiting.filter(o => !wsOrderInPlan(o, refs));
+  notIn.filter(o => o.needBy && wsDays(o.needBy) >= -2).forEach(o => {
+    const a = wsAccount(o.accountId) || { name: '?' };
+    const d = -wsDays(o.needBy);
+    items.push({ tone: 'red', page: 'planner', text: `☕ <b>${mEsc(a.name)}</b>\u2019s order is due ${d <= 0 ? (d === 0 ? 'today' : 'already') : d === 1 ? 'tomorrow' : 'in ' + d + ' days'} and isn\u2019t in a roast plan yet` });
+  });
+  const others = notIn.length - items.length;
+  if (others > 0) items.push({ tone: 'amber', page: 'planner', text: `☕ <b>${others} wholesale order${others === 1 ? '' : 's'}</b> waiting to be roasted` });
+  const ready = wholesale.orders.filter(o => o.status === 'roasted');
+  if (ready.length) items.push({ tone: 'blue', page: 'wholesale', text: `🚚 <b>${ready.length} order${ready.length === 1 ? '' : 's'}</b> roasted and ready to deliver` });
+  const unpaid = wholesale.orders.filter(o => o.status === 'delivered' && !o.paid && wsDays(o.deliveredAt || o.date) >= 14);
+  if (unpaid.length) items.push({ tone: 'amber', page: 'wholesale', text: `💵 <b>${unpaid.length} delivered order${unpaid.length === 1 ? '' : 's'}</b> not marked paid after 2 weeks` });
+  const quiet = wholesale.accounts.map(a => ({ a, st: wsAccountStats(a.id) })).filter(x => x.st.quiet)
+    .sort((x, y) => (wsDays(y.st.last) / y.st.gap) - (wsDays(x.st.last) / x.st.gap));
+  quiet.slice(0, 3).forEach(({ a, st }) => items.push({ tone: 'blue', page: 'wholesale', text: `👋 <b>${mEsc(a.name)}</b> usually orders every ${st.gap} days. Last order was ${wsDays(st.last)} days ago` }));
+  if (quiet.length > 3) items.push({ tone: 'blue', page: 'wholesale', text: `👋 ${quiet.length - 3} more accounts have been quiet lately` });
+  return items;
 }
 
 // Switch to a page from code (the tab buttons pass a click event; this doesn't need one)
@@ -2374,6 +3088,8 @@ function renderAttention() {
       text: `💲 <b>${need.length} coffee${need.length === 1 ? '' : 's'}</b> need${need.length === 1 ? 's' : ''} pricing: ${need.slice(0, 3).map(p => mEsc(p.name)).join(', ')}${need.length > 3 ? '…' : ''}`
     });
   } catch (e) { console.error('Attention pricing check', e); }
+  // Wholesale orders, payments and quiet accounts
+  try { wsAttentionItems().forEach(x => items.push(x)); } catch (e) { console.error('Attention wholesale check', e); }
   // 4. Saved roast plan waiting
   try {
     const q = JSON.parse(localStorage.getItem('rhq-queue') || '[]');
@@ -2386,7 +3102,7 @@ function renderAttention() {
     text: `💾 ${days === null ? 'No backup yet' : `Last backup was ${days} days ago`}: tap to download one (the free Supabase plan has no automatic backups)`
   });
 
-  const head = `<div class="attn-head"><span>Needs attention</span><span class="attn-count">${items.length ? items.length : ''}</span></div>`;
+  const head = `<div class="attn-head"><span>Needs attention <span class="attn-count">${items.length ? items.length : ''}</span></span><button class="btn btn-secondary btn-sm" onclick="event.stopPropagation(); wsOpenOrder()">+ Wholesale order</button></div>`;
   box.innerHTML = head + (items.length
     ? items.map(it => `<div class="attn-item ${it.tone}" onclick="${it.action ? it.action : `goToPage('${it.page}')`}"><span>${it.text}</span><span class="attn-go">${it.action ? 'Download ↓' : 'View →'}</span></div>`).join('')
     : `<div class="attn-ok">✓ All good. Nothing needs attention right now.</div>`);
@@ -2400,6 +3116,8 @@ function renderAll() {
   renderDashboard();
   renderHistory();
   renderMaintenance();
+  renderWholesale();
+  renderWsWaiting();
   updatePlannerDate();
 }
 
@@ -3256,6 +3974,7 @@ function buildPlannerEntryHTML(item) {
     </div>
     <div class="entry-body">
       ${lossField ? `<div class="entry-controls">${lossField}<div></div></div>` : ''}
+      ${(item.wsOrders || []).length ? `<div class="ws-plan-note">☕ Includes wholesale: ${item.wsOrders.map(w => mEsc(w.account) + ' ' + w.size + ' ×' + w.qty).join(', ')}</div>` : ''}
       <div style="font-size:0.58rem;letter-spacing:0.12em;text-transform:uppercase;color:var(--text3);margin-bottom:7px;">Bags Needed</div>
       <div class="bags-grid">${bagInputs}</div>
       <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;">
@@ -4097,6 +4816,7 @@ function renderSummary() {
           <span style="font-family:'Bebas Neue',sans-serif;font-size:1.4rem;color:var(--accent2);letter-spacing:0.04em;">${totalBatchCount}</span>
         </div>
         ${buildBagsAndLabelsHTML(active, false)}
+        ${buildPackForHTML(active, false)}
       </div>
     </div>`;
 }
@@ -4294,6 +5014,7 @@ function executeRoast() {
   });
 
   addMaintenanceLbs(totalGreen);
+  wsMarkRoasted(active);
 
   save();
   closeModal('modal-confirm-roast');
@@ -4606,7 +5327,8 @@ function buildBatchSheetHTML(active, totalGreen, dateStr, forPrint) {
     ${forPrint ? totalsHTML : ''}
     ${items}
     ${forPrint ? '' : totalsHTML}
-    ${forPrint ? buildBagsAndLabelsHTML(active, true, dateStr) : buildBagsAndLabelsHTML(active, false)}`;
+    ${forPrint ? buildBagsAndLabelsHTML(active, true, dateStr) : buildBagsAndLabelsHTML(active, false)}
+    ${forPrint ? buildPackForHTML(active, true, dateStr) : buildPackForHTML(active, false)}`;
 }
 
 // Batch sheets print on the same 4"×6" thermal labels as the Shopify packing
