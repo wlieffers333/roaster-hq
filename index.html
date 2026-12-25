@@ -93,6 +93,12 @@ nav {
 .attn-item.red { border-left: 3px solid var(--red, #c0533a); }
 .attn-item.amber { border-left: 3px solid var(--accent, #c89b3c); }
 .attn-item.blue { border-left: 3px solid #6b8fb3; }
+.attn-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; flex-wrap: wrap; justify-content: flex-end; }
+.attn-x { background: none; border: none; color: var(--text3); cursor: pointer; font-size: 0.8rem; padding: 4px 6px; border-radius: 4px; }
+.attn-x:hover { color: var(--text); background: var(--surface2); }
+.attn-item.snoozed { opacity: 0.5; }
+.attn-foot { padding: 9px 16px; font-size: 0.66rem; color: var(--text3); text-align: center; cursor: pointer; border-top: 1px solid var(--border); letter-spacing: 0.08em; }
+.attn-foot:hover { color: var(--text2); }
 .attn-ok { padding: 12px 16px; font-size: 0.76rem; color: var(--text3); }
 .ws-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
 .ws-chip { background: var(--surface2); border: 1px solid var(--border); color: var(--text2); border-radius: 18px; padding: 7px 12px; font-family: 'DM Mono', monospace; font-size: 0.74rem; cursor: pointer; }
@@ -2222,6 +2228,7 @@ async function load() {
     }
     applyCloudQueue((settingsRows || []).find(s => s.key === 'plannerQueue'));
     wsLoadSetting((settingsRows || []).find(s => s.key === 'wholesale'));
+    attnLoad((settingsRows || []).find(s => s.key === 'attnDismiss'));
     const bk = (settingsRows || []).find(s => s.key === 'lastBackup');
     lastBackupAt = bk ? (typeof bk.value === 'string' ? bk.value.replace(/^"|"$/g, '') : bk.value) : null;
     cloudLoaded = true;
@@ -2613,7 +2620,9 @@ function wsAccountStats(id) {
     const acct = wsAccount(id);
     // Long gone (4× their rhythm and 4+ months): call it inactive instead of nagging every day
     st.inactive = since > Math.max(st.gap * 4, 120);
-    st.quiet = !(acct && acct.noRemind) && !st.inactive && since >= 14 && since > Math.max(st.gap * 1.5, st.gap + 7);
+    // After "Reached out", give them one more full ordering cycle before reminding again
+    const waitingOnReply = acct && acct.reachedOut && acct.reachedOut > st.last && wsDays(acct.reachedOut) < Math.max(st.gap, 7);
+    st.quiet = !(acct && acct.noRemind) && !st.inactive && !waitingOnReply && since >= 14 && since > Math.max(st.gap * 1.5, st.gap + 7);
   }
   st.top = Object.entries(st.coffees).sort((a, b) => b[1] - a[1]).slice(0, 3).map(x => x[0]);
   return st;
@@ -2962,6 +2971,13 @@ function wsDeleteAccount() {
   if (wsOpenAccount === id) wsOpenAccount = null;
   saveWholesale(); closeModal('modal-ws-account'); renderWholesale(); renderWsWaiting(); renderAttention();
 }
+function wsReachedOut(id) {
+  const a = wsAccount(id);
+  if (!a) return;
+  a.reachedOut = wsToday();
+  saveWholesale(); renderWholesale(); renderAttention();
+  showToast(`Noted. I\u2019ll remind you again if ${a.name} still hasn\u2019t ordered in a while.`);
+}
 function wsToggleAccount(id) { wsOpenAccount = wsOpenAccount === id ? null : id; renderWholesale(); }
 
 // ── Import orders from a Shopify file ──
@@ -3038,7 +3054,7 @@ function renderWholesale() {
       <div class="ws-acct-top" onclick="wsToggleAccount('${a.id}')">
         <div>
           <div class="ws-acct-name">${mEsc(a.name)}${st.quiet ? ' <span class="ws-pill quiet">Quiet lately</span>' : ''}${st.inactive ? ' <span class="ws-pill off">Inactive</span>' : ''}${a.noRemind ? ' <span class="ws-pill off">No reminders</span>' : ''}</div>
-          <div class="ws-meta">${st.last ? `Last order ${wsAgo(st.last)} (${wsFmtDate(st.last)})` : 'No orders yet'}${st.gap ? ` · usually every ${st.gap} days` : ''}${a.contact ? ' · ' + mEsc(a.contact) : ''}</div>
+          <div class="ws-meta">${st.last ? `Last order ${wsAgo(st.last)} (${wsFmtDate(st.last)})` : 'No orders yet'}${st.gap ? ` · usually every ${st.gap} days` : ''}${a.contact ? ' · ' + mEsc(a.contact) : ''}${a.reachedOut && a.reachedOut > (st.last || '') ? ` · reached out ${wsFmtDate(a.reachedOut)}` : ''}</div>
           ${st.top.length ? `<div class="ws-meta">Usually: ${st.top.map(mEsc).join(', ')}</div>` : ''}
         </div>
         <div class="ws-acct-nums"><div><b>${wsLbs(st.lbsMonth)}</b><span>this month</span></div><div><b>${wsLbs(st.lbsYear)}</b><span>${year}</span></div><div><b>${wsLbs(st.lbs)}</b><span>all time</span></div></div>
@@ -3094,18 +3110,18 @@ function wsAttentionItems() {
   notIn.filter(o => o.needBy && wsDays(o.needBy) >= -2).forEach(o => {
     const a = wsAccount(o.accountId) || { name: '?' };
     const d = -wsDays(o.needBy);
-    items.push({ tone: 'red', page: 'planner', text: `☕ <b>${mEsc(a.name)}</b>\u2019s order is due ${d <= 0 ? (d === 0 ? 'today' : 'already') : d === 1 ? 'tomorrow' : 'in ' + d + ' days'} and isn\u2019t in a roast plan yet` });
+    items.push({ id: 'wsdue:' + o.id, fixed: true, tone: 'red', page: 'planner', text: `☕ <b>${mEsc(a.name)}</b>\u2019s order is due ${d <= 0 ? (d === 0 ? 'today' : 'already') : d === 1 ? 'tomorrow' : 'in ' + d + ' days'} and isn\u2019t in a roast plan yet` });
   });
   const others = notIn.length - items.length;
-  if (others > 0) items.push({ tone: 'amber', page: 'planner', text: `☕ <b>${others} wholesale order${others === 1 ? '' : 's'}</b> waiting to be roasted` });
+  if (others > 0) items.push({ id: 'ws-waiting', sig: notIn.map(o => o.id).sort().join(','), tone: 'amber', page: 'planner', text: `☕ <b>${others} wholesale order${others === 1 ? '' : 's'}</b> waiting to be roasted` });
   const ready = wholesale.orders.filter(o => o.status === 'roasted');
-  if (ready.length) items.push({ tone: 'blue', page: 'wholesale', text: `🚚 <b>${ready.length} order${ready.length === 1 ? '' : 's'}</b> roasted and ready to deliver` });
+  if (ready.length) items.push({ id: 'ws-ready', sig: ready.map(o => o.id).sort().join(','), tone: 'blue', page: 'wholesale', text: `🚚 <b>${ready.length} order${ready.length === 1 ? '' : 's'}</b> roasted and ready to deliver` });
   const unpaid = wholesale.orders.filter(o => o.status === 'delivered' && !o.paid && wsDays(o.deliveredAt || o.date) >= 14);
-  if (unpaid.length) items.push({ tone: 'amber', page: 'wholesale', text: `💵 <b>${unpaid.length} delivered order${unpaid.length === 1 ? '' : 's'}</b> not marked paid after 2 weeks` });
+  if (unpaid.length) items.push({ id: 'ws-unpaid', sig: unpaid.map(o => o.id).sort().join(','), tone: 'amber', page: 'wholesale', text: `💵 <b>${unpaid.length} delivered order${unpaid.length === 1 ? '' : 's'}</b> not marked paid after 2 weeks` });
   const quiet = wholesale.accounts.map(a => ({ a, st: wsAccountStats(a.id) })).filter(x => x.st.quiet)
     .sort((x, y) => (wsDays(y.st.last) / y.st.gap) - (wsDays(x.st.last) / x.st.gap));
-  quiet.slice(0, 3).forEach(({ a, st }) => items.push({ tone: 'blue', page: 'wholesale', text: `👋 <b>${mEsc(a.name)}</b> usually orders every ${st.gap} days. Last order was ${wsDays(st.last)} days ago` }));
-  if (quiet.length > 3) items.push({ tone: 'blue', page: 'wholesale', text: `👋 ${quiet.length - 3} more accounts have been quiet lately` });
+  quiet.slice(0, 3).forEach(({ a, st }) => items.push({ id: 'quiet:' + a.id, sig: st.last, reach: a.id, tone: 'blue', page: 'wholesale', text: `👋 <b>${mEsc(a.name)}</b> usually orders every ${st.gap} days. Last order was ${wsDays(st.last)} days ago` }));
+  if (quiet.length > 3) items.push({ id: 'quiet-more', sig: quiet.slice(3).map(x => x.a.id).sort().join(','), tone: 'blue', page: 'wholesale', text: `👋 ${quiet.length - 3} more accounts have been quiet lately` });
   return items;
 }
 
@@ -3123,6 +3139,7 @@ function renderAttention() {
   inventory.filter(c => !c.archived && stockStatus(c) !== 'ok')
     .sort((a, b) => (a.stock / (a.threshold || 1)) - (b.stock / (b.threshold || 1)))
     .forEach(c => items.push({
+      id: 'stock:' + c.id, sig: String(c.stock),
       tone: stockStatus(c) === 'critical' ? 'red' : 'amber', page: 'inventory',
       text: `📦 <b>${mEsc(c.name)}</b>: ${(+c.stock || 0).toFixed(1)} lbs left${c.threshold ? ` (reorder at ${c.threshold} lbs)` : ''}`
     }));
@@ -3132,6 +3149,7 @@ function renderAttention() {
     .forEach(({ t, st }) => {
       const used = maintUsed(t), limit = maintLimit(t), unit = maintUnit(t);
       items.push({
+        id: 'maint:' + t.id, sig: st.state, fixed: st.state === 'due',
         tone: st.state === 'due' ? 'red' : 'amber', page: 'maintenance',
         text: `🧽 <b>${mEsc(t.name)}</b> ${st.state === 'due' ? `is due (${maintFmt(t, used - limit)} ${unit} over)` : `coming up (${maintFmt(t, limit - used)} ${unit} left)`}`
       });
@@ -3144,6 +3162,7 @@ function renderAttention() {
       return !!pReviewReason(pCalc(p), s);
     });
     if (need.length) items.push({
+      id: 'pricing', sig: need.map(p => p.key + '=' + JSON.stringify(pRoastedCost(p))).sort().join('|'),
       tone: 'amber', page: 'pricing',
       text: `💲 <b>${need.length} coffee${need.length === 1 ? '' : 's'}</b> need${need.length === 1 ? 's' : ''} pricing: ${need.slice(0, 3).map(p => mEsc(p.name)).join(', ')}${need.length > 3 ? '…' : ''}`
     });
@@ -3153,20 +3172,83 @@ function renderAttention() {
   // 4. Saved roast plan waiting
   try {
     const q = JSON.parse(localStorage.getItem('rhq-queue') || '[]');
-    if (q.length) items.push({ tone: 'blue', page: 'planner', text: `🔥 You have a <b>saved roast plan</b> (${q.length} item${q.length === 1 ? '' : 's'}) ready to load` });
+    if (q.length) items.push({ id: 'queue', sig: localStorage.getItem('rhq-queue-at') || '', tone: 'blue', page: 'planner', text: `🔥 You have a <b>saved roast plan</b> (${q.length} item${q.length === 1 ? '' : 's'}) ready to load` });
   } catch (e) {}
   // 5. Backup
   const days = lastBackupAt ? Math.floor((Date.now() - new Date(lastBackupAt).getTime()) / 86400000) : null;
   if (days === null || days > 30) items.push({
+    id: 'backup', sig: lastBackupAt || 'never',
     tone: 'blue', action: 'exportData()',
     text: `💾 ${days === null ? 'No backup yet' : `Last backup was ${days} days ago`}: tap to download one (the free Supabase plan has no automatic backups)`
   });
 
-  const head = `<div class="attn-head"><span>Needs attention <span class="attn-count">${items.length ? items.length : ''}</span></span><button class="btn btn-secondary btn-sm" onclick="event.stopPropagation(); wsOpenOrder()">+ Wholesale order</button></div>`;
-  box.innerHTML = head + (items.length
-    ? items.map(it => `<div class="attn-item ${it.tone}" onclick="${it.action ? it.action : `goToPage('${it.page}')`}"><span>${it.text}</span><span class="attn-go">${it.action ? 'Download ↓' : 'View →'}</span></div>`).join('')
-    : `<div class="attn-ok">✓ All good. Nothing needs attention right now.</div>`);
+  attnSigs = {};
+  items.forEach(it => { if (it.id) attnSigs[it.id] = it.sig; });
+  // Snoozed / hidden alerts
+  const now = Date.now();
+  let pruned = false;
+  const visible = [], snoozed = [];
+  items.forEach(it => {
+    const d = it.id && !it.fixed ? attnDismissed[it.id] : null;
+    if (d && ((d.until && now < d.until) || (d.sig !== undefined && d.sig === it.sig))) snoozed.push({ it, d });
+    else visible.push(it);
+  });
+  // forget dismissals that have run out or whose alert changed
+  Object.keys(attnDismissed).forEach(id => {
+    const d = attnDismissed[id], it = items.find(x => x.id === id);
+    if (!it || (d.until && now >= d.until) || (d.sig !== undefined && d.sig !== it.sig)) { delete attnDismissed[id]; pruned = true; }
+  });
+  if (pruned && attnLoaded) saveAttnDismissed();
+
+  const row = (it, snoozedInfo) => {
+    const go = it.action ? it.action : `goToPage('${it.page}')`;
+    let right;
+    if (snoozedInfo) {
+      right = `<span class="attn-go">${snoozedInfo.until ? 'snoozed until ' + new Date(snoozedInfo.until).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : 'hidden until it changes'}</span><button class="attn-x" title="Bring back" onclick="event.stopPropagation(); attnRestore('${it.id}')">↩</button>`;
+    } else if (attnChoosing === it.id) {
+      right = `<button class="btn btn-secondary btn-sm" onclick="event.stopPropagation(); attnDismiss('${it.id}','week')">Snooze 1 week</button><button class="btn btn-secondary btn-sm" onclick="event.stopPropagation(); attnDismiss('${it.id}','change')">Hide until it changes</button><button class="attn-x" onclick="event.stopPropagation(); attnChoose(null)">✕</button>`;
+    } else {
+      right = `${it.reach ? `<button class="btn btn-secondary btn-sm" onclick="event.stopPropagation(); wsReachedOut('${it.reach}')">Reached out ✓</button>` : ''}<span class="attn-go">${it.action ? 'Download ↓' : 'View →'}</span>${it.id && !it.fixed ? `<button class="attn-x" title="Snooze or hide" onclick="event.stopPropagation(); attnChoose('${it.id}')">✕</button>` : ''}`;
+    }
+    return `<div class="attn-item ${it.tone} ${snoozedInfo ? 'snoozed' : ''}" onclick="${go}"><span>${it.text}</span><span class="attn-right">${right}</span></div>`;
+  };
+  const head = `<div class="attn-head"><span>Needs attention <span class="attn-count">${visible.length ? visible.length : ''}</span></span><button class="btn btn-secondary btn-sm" onclick="event.stopPropagation(); wsOpenOrder()">+ Wholesale order</button></div>`;
+  const foot = snoozed.length ? `<div class="attn-foot" onclick="attnShowSnoozed = !attnShowSnoozed; renderAttention()">${attnShowSnoozed ? 'Hide snoozed' : `Show ${snoozed.length} snoozed`}</div>` : '';
+  box.innerHTML = head + (visible.length ? visible.map(it => row(it)).join('') : `<div class="attn-ok">✓ All good. Nothing needs attention right now.</div>`)
+    + (attnShowSnoozed ? snoozed.map(x => row(x.it, x.d)).join('') : '') + foot;
 }
+
+// Dismissed alerts live in the cloud (settings → attnDismiss) so they stay dismissed on every device
+let attnDismissed = {};
+let attnLoaded = false;
+let attnChoosing = null;
+let attnShowSnoozed = false;
+function attnLoad(row) {
+  try {
+    const v = row ? (typeof row.value === 'string' ? JSON.parse(row.value) : row.value) : null;
+    attnDismissed = v && typeof v === 'object' ? v : {};
+    attnLoaded = true;
+  } catch (e) { attnDismissed = {}; attnLoaded = true; }
+}
+function saveAttnDismissed() {
+  if (!cloudLoaded) return;
+  sbFetch('settings', {
+    method: 'POST',
+    headers: { 'Prefer': 'resolution=merge-duplicates' },
+    body: JSON.stringify([{ key: 'attnDismiss', value: JSON.stringify(attnDismissed) }])
+  }).catch(e => console.error('Could not save dismissed alerts', e));
+}
+function attnChoose(id) { attnChoosing = id; renderAttention(); }
+function attnDismiss(id, mode) {
+  attnChoosing = null;
+  if (mode === 'week') attnDismissed[id] = { until: Date.now() + 7 * 86400000 };
+  else attnDismissed[id] = { sig: attnSigs[id] };
+  saveAttnDismissed();
+  renderAttention();
+  showToast(mode === 'week' ? 'Snoozed for a week' : 'Hidden until it changes');
+}
+function attnRestore(id) { delete attnDismissed[id]; saveAttnDismissed(); renderAttention(); }
+let attnSigs = {};
 
 function renderAll() {
   updateBackupAge();
