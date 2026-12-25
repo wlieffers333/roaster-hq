@@ -83,8 +83,11 @@ nav {
   flex: 1;
 }
 
+.nav-tabs { overflow-x: auto; scrollbar-width: none; }
+.nav-tabs::-webkit-scrollbar { display: none; }
 .nav-tab {
   padding: 0 20px;
+  flex-shrink: 0;
   height: 54px;
   display: flex;
   align-items: center;
@@ -105,6 +108,11 @@ nav {
 .nav-tab:hover { color: var(--text2); }
 .nav-tab.active { color: var(--accent2); border-bottom: 2px solid var(--accent); }
 .nav-tab .tab-icon { font-size: 0.9rem; }
+.io-text { margin-left: 3px; }
+@media (max-width: 1760px) { .io-text, #backup-age { display: none; } }
+@media (max-width: 1500px) { .nav-tab { padding: 0 11px; letter-spacing: 0.07em; } }
+@media (max-width: 1400px) { .nav-tab { padding: 0 6px; gap: 4px; letter-spacing: 0.02em; font-size: 0.64rem; } .brand { min-width: 0; padding: 0 12px; } .brand-name { font-size: 1rem; } .nav-right { padding: 0 8px; } }
+@media (max-width: 1180px) { .nav-tab .tab-text { display: none; } .nav-tab { padding: 0 14px; } }
 
 .nav-right {
   padding: 0 16px;
@@ -1252,8 +1260,9 @@ nav {
     <button class="nav-tab" onclick="showPage('pricing')"><span class="tab-icon">💲</span><span class="tab-text">Pricing</span></button>
     <button class="nav-tab" onclick="showPage('gifts')" id="tab-gifts"><span class="tab-icon">🎁</span><span class="tab-text">Gift Cards</span></button>
     <div style="display:flex;gap:6px;margin-left:auto;padding:6px 8px;align-items:center;">
-      <button class="btn btn-secondary btn-sm" onclick="exportData()" style="font-size:0.65rem;">⬇ Export</button>
-      <button class="btn btn-secondary btn-sm" onclick="document.getElementById('import-file').click()" style="font-size:0.65rem;">⬆ Import</button>
+      <span id="backup-age" style="font-size:0.6rem;color:var(--text3);white-space:nowrap;"></span>
+      <button class="btn btn-secondary btn-sm" onclick="exportData()" style="font-size:0.65rem;" title="Download a backup of all your data">⬇<span class="io-text">Export</span></button>
+      <button class="btn btn-secondary btn-sm" onclick="document.getElementById('import-file').click()" style="font-size:0.65rem;" title="Restore from a backup file">⬆<span class="io-text">Import</span></button>
       <input type="file" id="import-file" accept=".json" style="display:none;" onchange="importData(this)" />
     </div>
   </div>
@@ -1859,6 +1868,8 @@ let plannerType = 'single';
 let maxBatch = 8;
 // Maintenance: counts green lbs roasted since each task was last done.
 // Persisted as JSON in the settings table (key 'maintenance').
+let cloudLoaded = false;
+let lastBackupAt = null;  // ISO date of the last Export (stored in the cloud)   // nothing is saved to the cloud until a load has worked
 let maintenance = defaultMaintenance();
 let maintenanceLoaded = false; // never overwrite cloud data with defaults before a successful load
 function defaultMaintenance() {
@@ -2004,6 +2015,10 @@ async function deleteFromTable(table, id) {
 // STORAGE
 // ─────────────────────────────────────────
 async function save() {
+  if (!cloudLoaded) {
+    showToast('⚠️ Not connected — changes aren\u2019t saved. Tap Retry at the top.');
+    return;
+  }
   try {
     if (inventory.length > 0) {
       await sbFetch('inventory', {
@@ -2078,12 +2093,33 @@ async function load() {
       maxBatch = parseFloat(mbSetting.value) || 8;
       document.getElementById('max-batch').value = maxBatch;
     }
+    applyCloudQueue((settingsRows || []).find(s => s.key === 'plannerQueue'));
+    const bk = (settingsRows || []).find(s => s.key === 'lastBackup');
+    lastBackupAt = bk ? (typeof bk.value === 'string' ? bk.value.replace(/^"|"$/g, '') : bk.value) : null;
+    cloudLoaded = true;
+    showConnBanner(false);
   } catch(e) {
     console.error('Load error', e);
-    showToast('⚠️ Could not load from cloud — check connection');
+    cloudLoaded = false;
+    showConnBanner(true);
   }
   setLoading(false);
   renderAll();
+}
+
+// Banner shown when the cloud couldn't be reached. Saving stays off until a load works,
+// so an empty screen can never overwrite your real data.
+function showConnBanner(show) {
+  let el = document.getElementById('conn-banner');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'conn-banner';
+    el.style.cssText = 'position:sticky;top:0;z-index:9000;display:none;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;padding:10px 16px;background:#5a2a1c;color:#f6e3d3;font-family:DM Mono,monospace;font-size:0.78rem;border-bottom:1px solid #8a4330;text-align:center;';
+    el.innerHTML = '<span>⚠️ Couldn\u2019t connect to the cloud. Your data is safe — nothing will be saved until it reconnects. If this keeps happening, check that your Supabase project isn\u2019t paused.</span>' +
+      '<button class="btn btn-primary btn-sm" onclick="load()">↻ Retry</button>';
+    document.body.insertBefore(el, document.body.firstChild);
+  }
+  el.style.display = show ? 'flex' : 'none';
 }
 
 // ─────────────────────────────────────────
@@ -2192,7 +2228,10 @@ function exportData() {
     inventory,
     blends,
     roastLog,
-    maxBatch
+    maxBatch,
+    pricing,
+    maintenance,
+    giftCards: (typeof giftCards !== 'undefined' && giftLoaded) ? giftCards : undefined  // reference copy only; not restored on import
   };
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
@@ -2202,6 +2241,36 @@ function exportData() {
   a.click();
   URL.revokeObjectURL(url);
   showToast('✅ Data exported successfully');
+  lastBackupAt = new Date().toISOString();
+  updateBackupAge();
+  if (cloudLoaded) {
+    sbFetch('settings', {
+      method: 'POST',
+      headers: { 'Prefer': 'resolution=merge-duplicates' },
+      body: JSON.stringify([{ key: 'lastBackup', value: lastBackupAt }])
+    }).catch(e => console.error('Could not record backup date', e));
+  }
+}
+
+// "Last backup: 12 days ago" next to Export, plus a reminder on the Dashboard after 30 days
+function updateBackupAge() {
+  const days = lastBackupAt ? Math.floor((Date.now() - new Date(lastBackupAt).getTime()) / 86400000) : null;
+  const label = days === null ? 'No backup yet' : days === 0 ? 'Backed up today' : `Last backup ${days} day${days === 1 ? '' : 's'} ago`;
+  const ageEl = document.getElementById('backup-age');
+  if (ageEl) { ageEl.textContent = label; ageEl.style.color = (days === null || days > 30) ? 'var(--accent2)' : 'var(--text3)'; }
+  const dash = document.getElementById('page-dashboard');
+  if (!dash) return;
+  let r = document.getElementById('backup-reminder');
+  const due = cloudLoaded && (days === null || days > 30);
+  if (!due) { if (r) r.remove(); return; }
+  if (!r) {
+    r = document.createElement('div');
+    r.id = 'backup-reminder';
+    r.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:0 0 14px;padding:12px 16px;border:1px solid var(--accent);border-radius:10px;background:rgba(200,155,60,0.08);font-family:DM Mono,monospace;font-size:0.75rem;color:var(--text2);';
+    dash.insertBefore(r, dash.firstChild);
+  }
+  r.innerHTML = `<span>💾 ${days === null ? 'You haven\u2019t made a backup yet.' : `It\u2019s been ${days} days since your last backup.`} The free Supabase plan has no automatic backups, so download one now and then.</span>
+    <button class="btn btn-primary btn-sm" onclick="exportData()">⬇ Download backup</button>`;
 }
 
 function importData(input) {
@@ -2214,9 +2283,10 @@ function importData(input) {
       if (!Array.isArray(data.inventory)) {
         showToast('Invalid backup file'); return;
       }
+      if (!cloudLoaded) { showToast('⚠️ Not connected to the cloud — reconnect before importing'); input.value = ''; return; }
 
       const confirmed = confirm(
-        'Importing will replace your current inventory, blends, and roast history with the contents of this file. ' +
+        'Importing will replace your current inventory, blends, roast history, pricing and maintenance with the contents of this file (gift cards are not changed). ' +
         'This cannot be undone. Continue?'
       );
       if (!confirmed) { input.value = ''; return; }
@@ -2235,6 +2305,8 @@ function importData(input) {
       roastLog = data.roastLog || [];
       maxBatch = data.maxBatch || 8;
       document.getElementById('max-batch').value = maxBatch;
+      if (data.pricing && typeof data.pricing === 'object') { pricing = mergePricing(data.pricing); savePricing(); }
+      if (data.maintenance && Array.isArray(data.maintenance.tasks)) { maintenance = data.maintenance; ensureMaintenanceTasks(); }
 
       const newInventoryIds = new Set(inventory.map(c => c.id));
       const newBlendIds = new Set(blends.map(b => b.id));
@@ -2260,6 +2332,7 @@ function importData(input) {
 }
 
 function renderAll() {
+  updateBackupAge();
   renderInventory();
   renderBlends();
   renderPlanner();
@@ -2338,27 +2411,6 @@ function renderInventory() {
       </div>
     </div>`;
   }).join('');
-}
-
-const qlUnits = {};
-function setQLUnit(id, unit) {
-  qlUnits[id] = unit;
-  document.getElementById(`qlu-oz-${id}`).classList.toggle('active', unit === 'oz');
-  document.getElementById(`qlu-lbs-${id}`).classList.toggle('active', unit === 'lbs');
-}
-
-function quickLog(id) {
-  const c = inventory.find(x => x.id === id);
-  if (!c) return;
-  const val = parseFloat(document.getElementById(`ql-${id}`).value);
-  if (!val || val <= 0) { showToast('Enter a valid amount'); return; }
-  const unit = qlUnits[id] || 'oz';
-  const lbs = unit === 'oz' ? val/16 : val;
-  if (lbs > c.stock) { showToast('Not enough stock!'); return; }
-  c.stock = Math.max(0, c.stock - lbs);
-  document.getElementById(`ql-${id}`).value = '';
-  save(); renderInventory();
-  showToast(`Logged ${unit === 'oz' ? val+'oz' : val+'lbs'} from ${c.name}`);
 }
 
 function openModal_addCoffee() {
@@ -4562,15 +4614,49 @@ ${html}
   win.document.close();
 }
 
+// The saved queue lives in the cloud (settings → plannerQueue) so it follows you between devices.
+// A copy also stays in this browser as a fallback.
+function getSavedQueueRaw() { return localStorage.getItem('rhq-queue'); }
+function applyCloudQueue(row) {
+  try {
+    const v = row ? (typeof row.value === 'string' ? JSON.parse(row.value) : row.value) : null;
+    const localAt = parseInt(localStorage.getItem('rhq-queue-at') || '0', 10);
+    if (v && v.at && v.at >= localAt) {
+      if (v.items && v.items.length) {
+        localStorage.setItem('rhq-queue', JSON.stringify(v.items));
+      } else {
+        localStorage.removeItem('rhq-queue');
+      }
+      localStorage.setItem('rhq-queue-at', String(v.at));
+    }
+  } catch (e) { console.error('Bad saved queue', e); }
+}
+async function saveQueueToCloud(items) {
+  const at = Date.now();
+  localStorage.setItem('rhq-queue-at', String(at));
+  if (!cloudLoaded) return;
+  try {
+    await sbFetch('settings', {
+      method: 'POST',
+      headers: { 'Prefer': 'resolution=merge-duplicates' },
+      body: JSON.stringify([{ key: 'plannerQueue', value: JSON.stringify({ items: items || [], at }) }])
+    });
+  } catch (e) {
+    console.error('Queue cloud save failed', e);
+    showToast('⚠️ Queue saved on this device only — cloud save failed');
+  }
+}
+
 function saveToQueue() {
   if (!plannerItems.length) { showToast('Nothing to save'); return; }
   localStorage.setItem('rhq-queue', JSON.stringify(plannerItems));
-  showToast('Queue saved — load it anytime to continue planning');
+  saveQueueToCloud(plannerItems);
+  showToast('Queue saved — open it on any device to keep planning');
   updateQueueUI();
 }
 
 function loadQueue() {
-  const saved = localStorage.getItem('rhq-queue');
+  const saved = getSavedQueueRaw();
   if (!saved) { showToast('No saved queue found'); return; }
   try {
     const items = JSON.parse(saved);
@@ -4589,6 +4675,7 @@ function loadQueue() {
 
 function clearQueue() {
   localStorage.removeItem('rhq-queue');
+  saveQueueToCloud([]);
   const banner = document.getElementById('queue-banner');
   const btn = document.getElementById('load-queue-btn');
   if (banner) banner.style.display = 'none';
@@ -4616,14 +4703,6 @@ function clearPlanner() {
 // ROAST LOG & DASHBOARD
 // ─────────────────────────────────────────
 let roastLog = [];
-function getWeekStart(date) {
-  const d = new Date(date);
-  const day = d.getDay();
-  const diff = d.getDate() - day + (day === 0 ? -6 : 1);
-  d.setDate(diff);
-  return d.toISOString().split('T')[0];
-}
-
 function renderDashboard() {
   const now = new Date();
   const thisYear = now.getFullYear();
@@ -4667,56 +4746,6 @@ function renderDashboard() {
   renderDashBreakdown(ytdLogs, String(thisYear), 10);
 }
 
-function renderDashBags(ytdLogs, year) {
-  const contentEl = document.getElementById('dash-bags-content');
-  const emptyEl = document.getElementById('dash-bags-empty');
-  const periodEl = document.getElementById('dash-bags-period');
-  if (!contentEl || !emptyEl) return;
-
-  if (periodEl) periodEl.textContent = String(year);
-
-  if (!ytdLogs.length) {
-    contentEl.innerHTML = '';
-    emptyEl.style.display = 'block';
-    return;
-  }
-  emptyEl.style.display = 'none';
-
-  // Aggregate bag totals across all ytd logs
-  // 6oz–12oz all use the same physical bag, so they count together.
-  const totals = { '4oz': 0, '6–12oz': 0, '2lb': 0, '5lb': 0 };
-  ytdLogs.forEach(r => {
-    if (r.bagTotals) {
-      totals['4oz'] += r.bagTotals['4oz'] || 0;
-      totals['6–12oz'] += (r.bagTotals['6oz'] || 0) + (r.bagTotals['8oz'] || 0) + (r.bagTotals['10oz'] || 0) + (r.bagTotals['12oz'] || 0);
-      totals['2lb'] += r.bagTotals['2lb'] || 0;
-      totals['5lb'] += r.bagTotals['5lb'] || 0;
-    }
-  });
-
-  const totalBags = Object.values(totals).reduce((s, v) => s + v, 0);
-  const maxVal = Math.max(...Object.values(totals), 1);
-
-  if (totalBags === 0) {
-    contentEl.innerHTML = '';
-    emptyEl.style.display = 'block';
-    return;
-  }
-
-  contentEl.innerHTML = Object.entries(totals).map(([size, count]) => {
-    if (count === 0) return '';
-    const pct = (count / maxVal * 100).toFixed(1);
-    return `<div class="cb-row">
-      <div class="cb-name" style="font-family:'DM Mono',monospace;font-size:0.8rem;">${size}</div>
-      <div class="cb-bar-wrap"><div class="cb-bar-fill" style="width:${pct}%"></div></div>
-      <div>
-        <div class="cb-val">${count}</div>
-        <span class="cb-unit">bags</span>
-      </div>
-    </div>`;
-  }).join('');
-}
-
 let _dashChart = null;
 
 function renderDashChart(now, thisYear, thisMonth) {
@@ -4749,6 +4778,12 @@ function renderDashChart(now, thisYear, thisMonth) {
 
   const canvas = document.getElementById('dash-bar-chart');
   if (_dashChart) { _dashChart.destroy(); _dashChart = null; }
+  if (typeof Chart === 'undefined') {   // chart script didn't load (slow or blocked network): skip just the chart
+    chartContainer.style.display = 'none';
+    emptyEl.style.display = 'block';
+    emptyEl.textContent = 'Chart couldn\u2019t load — check your connection and refresh.';
+    return;
+  }
 
   const colors = bars.map(b => b.isCurrent ? '#C89B3C' : (b.lbs > 0 ? '#8B6914' : '#2a2420'));
   const borderColors = bars.map(b => b.isCurrent ? '#C89B3C' : (b.lbs > 0 ? '#8B6914' : '#1e1a16'));
