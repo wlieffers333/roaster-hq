@@ -121,6 +121,9 @@ nav {
 .ws-stats > div { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
 .ws-stats b { font-size: 1.15rem; color: var(--accent2); font-weight: 500; }
 .ws-stats span, .ws-acct-nums span { font-size: 0.6rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text3); margin-top: 2px; }
+.ws-acct-bar { display: flex; justify-content: space-between; align-items: flex-end; gap: 10px; }
+.ws-sort { font-size: 0.64rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text3); display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.ws-sort select { background: var(--surface2); border: 1px solid var(--border); border-radius: 6px; color: var(--text); font-family: 'DM Mono', monospace; font-size: 0.72rem; padding: 6px 8px; text-transform: none; letter-spacing: 0; }
 .ws-section-title { font-size: 0.66rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--text3); margin: 18px 0 8px; }
 .ws-order { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 10px 14px; margin-bottom: 8px; font-size: 0.76rem; }
 .ws-order-acct { font-weight: 500; color: var(--text); margin-bottom: 2px; }
@@ -3026,8 +3029,7 @@ function renderWholesale() {
         <button class="btn-ghost" title="Delete" onclick="wsDeleteOrder('${o.id}')">✕</button>
       </div></div>`;
   };
-  const accts = wholesale.accounts.map(a => ({ a, st: wsAccountStats(a.id) }))
-    .sort((x, y) => (y.st.last || '').localeCompare(x.st.last || '') || x.a.name.localeCompare(y.a.name));
+  const accts = wsSortAccounts(wholesale.accounts.map(a => ({ a, st: wsAccountStats(a.id) })));
   const acctCard = ({ a, st }) => {
     const openNow = wsOpenAccount === a.id;
     const bagTxt = WS_SIZES.concat(BAG_SIZES.filter(b => !WS_SIZES.some(w => w.label === b.label))).filter(s => st.bags[s.label]).map(s => `${st.bags[s.label]}×${s.label}`).join(', ');
@@ -3060,8 +3062,26 @@ function renderWholesale() {
     <div class="ws-section-title">Open orders</div>
     ${open.length ? open.sort((x, y) => (x.needBy || '9999').localeCompare(y.needBy || '9999') || (x.date || '').localeCompare(y.date || '')).map(o => orderCard(o, true)).join('') : '<div class="ws-empty">No open orders. Tap “+ Order” when one comes in.</div>'}
     ${unpaid.length ? `<div class="ws-section-title">Delivered, not paid</div>${unpaid.map(o => orderCard(o, true)).join('')}` : ''}
-    <div class="ws-section-title">Accounts</div>
+    <div class="ws-acct-bar"><div class="ws-section-title">Accounts</div>
+      <label class="ws-sort">Sort by <select onchange="wsSetSort(this.value)">${WS_SORTS.map(([k, l]) => `<option value="${k}" ${wsSort === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>
     ${accts.length ? accts.map(acctCard).join('') : '<div class="ws-empty">No accounts yet.</div>'}`;
+}
+
+// ── Sorting the Accounts list (remembered on this device) ──
+const WS_SORTS = [['recent', 'Last order'], ['reorder', 'Due to reorder'], ['year', 'Most pounds this year'], ['month', 'Most pounds this month'], ['all', 'Most pounds all time'], ['spent', 'Most spent'], ['name', 'Name A–Z']];
+let wsSort = (() => { try { return localStorage.getItem('rhq-ws-sort') || 'recent'; } catch (e) { return 'recent'; } })();
+function wsSetSort(v) { wsSort = v; try { localStorage.setItem('rhq-ws-sort', v); } catch (e) {} renderWholesale(); }
+function wsSortAccounts(list) {
+  const byName = (x, y) => x.a.name.localeCompare(y.a.name);
+  const byLast = (x, y) => (y.st.last || '').localeCompare(x.st.last || '') || byName(x, y);
+  const num = f => (x, y) => (f(y) - f(x)) || byLast(x, y);
+  // How overdue they are compared with their usual rhythm (inactive and no-rhythm accounts go last)
+  const due = x => (x.st.gap && !x.st.inactive) ? wsDays(x.st.last) / x.st.gap : -1;
+  const sorts = {
+    recent: byLast, name: byName, reorder: num(due),
+    year: num(x => x.st.lbsYear), month: num(x => x.st.lbsMonth), all: num(x => x.st.lbs), spent: num(x => x.st.spent)
+  };
+  return [...list].sort(sorts[wsSort] || byLast);
 }
 
 // Lines for the Dashboard's Needs attention box
