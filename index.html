@@ -5104,6 +5104,10 @@ const P_OWN_FIELDS = [
 function pOwn(settings, key) { const v = pNum((settings.own || {})[key]); return v > 0 ? v : null; }
 function pSavedPrice(settings) { return pNum(settings.price !== undefined ? settings.price : settings.price12); }
 
+// Retail prices round to the nearest 50 cents (e.g. $20.60 -> $20.50, $20.80 -> $21)
+function pR50(x) { return Math.round(x * 2) / 2; }
+function pFmt(x) { return Number.isInteger(x) ? String(x) : x.toFixed(2); }
+
 function pCalc(product, override) {
   const rc = pRoastedCost(product);
   if (rc.missing) return { missing: rc.missing };
@@ -5112,11 +5116,12 @@ function pCalc(product, override) {
   BAG_SIZES.forEach(b => { cogs[b.label] = rc.perLb * b.oz / 16 + pPkg(b.label); });
   const settings = pricing.products[product.key] || {};
   const base = pBase(settings), baseOz = pBaseOz(base);
-  const suggested = Math.round(cogs[base] / (1 - m));
+  const suggestedExact = cogs[base] / (1 - m);
+  const suggested = pR50(suggestedExact);
   const yours = override !== undefined ? pNum(override) : pSavedPrice(settings);
   const baseP = yours > 0 ? yours : suggested;
   const perOz = baseP / baseOz;
-  const atLeast = (size, oz) => Math.round(Math.max(cogs[size] / (1 - m), perOz * oz));
+  const atLeast = (size, oz) => pR50(Math.max(cogs[size] / (1 - m), perOz * oz));
   const prices = {};
   const bulkOnly = base === '2lb';
   ['4oz', '6oz', '8oz', '10oz', '12oz'].forEach(size => {
@@ -5127,8 +5132,8 @@ function pCalc(product, override) {
     prices['2lb'] = baseP;
     prices['5lb'] = null;
   } else {
-    prices['2lb'] = settings.limited ? null : Math.round(perOz * 32 * (1 - pricing.disc2lb / 100));
-    prices['5lb'] = settings.limited ? null : Math.round(perOz * 80 * (1 - pricing.disc5lb / 100));
+    prices['2lb'] = settings.limited ? null : pR50(perOz * 32 * (1 - pricing.disc2lb / 100));
+    prices['5lb'] = settings.limited ? null : pR50(perOz * 80 * (1 - pricing.disc5lb / 100));
   }
   const auto = { r2lb: prices['2lb'], r5lb: prices['5lb'] };
   const custom = {};
@@ -5157,9 +5162,9 @@ function pCalc(product, override) {
   // Retail should never be cheaper than wholesale for the same bag
   const warnings = [];
   ['2lb', '5lb'].forEach(k => {
-    if (prices[k] && wsPrices[k] && prices[k] < wsPrices[k]) warnings.push(`${k} retail ($${prices[k]}) is below ${k} wholesale ($${wsPrices[k]}).`);
+    if (prices[k] && wsPrices[k] && prices[k] < wsPrices[k]) warnings.push(`${k} retail ($${pFmt(prices[k])}) is below ${k} wholesale ($${pFmt(wsPrices[k])}).`);
   });
-  return { rc, cogs, base, suggested, yours: yours > 0 ? yours : null, prices, margin, wholesale, wsPrices, wsMargin, auto, custom, warnings, settings };
+  return { rc, cogs, base, suggested, suggestedExact, yours: yours > 0 ? yours : null, prices, margin, wholesale, wsPrices, wsMargin, auto, custom, warnings, settings };
 }
 
 function pProducts() {
@@ -5220,11 +5225,12 @@ function pricingConfirm(key) {
   const draft = pDrafts()[key];
   const s = pricing.products[key] || (pricing.products[key] = {});
   const typed = pNum(draft !== undefined ? draft : pSavedPrice(s));
-  const price = typed > 0 ? Math.round(typed) : r.suggested;
+  const price = typed > 0 ? pR50(typed) : r.suggested;
   s.price = price;
   delete s.price12;
   s.confirmed = true;
   s.confirmedSuggested = r.suggested;
+  s.r50 = true;
   delete pDrafts()[key];
   if (window._pricingOpen === key) window._pricingOpen = null;
   savePricing(); renderPricing();
@@ -5265,7 +5271,7 @@ function pSizesHTML(r) {
     const m = r.margin[b.label];
     return `<div class="pr-size${b.label === r.base ? ' main' : ''}">
       <div class="pr-size-label">${b.label}</div>
-      <div class="pr-size-price">$${price}</div>
+      <div class="pr-size-price">$${pFmt(price)}</div>
       <div class="pr-size-m${m < pricing.retailMargin / 100 - 0.05 ? ' low' : ''}">${pPct(m)} margin</div>
       ${(r.custom && r.custom['r' + b.label]) ? '<div class="pr-size-m">your price</div>' : ''}
     </div>`;
@@ -5289,7 +5295,7 @@ function pOwnHTML(p, r) {
       : `${pPct(m)} margin`;
     return `<div class="field-group" style="width:150px;">
       <span class="field-label">${f.label}</span>
-      <input class="field-input" type="number" min="0" step="1" placeholder="${autoV ? 'Auto $' + autoV : '—'}" value="${pOwn(s, f.key) || ''}" ${off ? 'disabled' : ''} onchange="pricingSetOwn('${p.key}', '${f.key}', this.value)">
+      <input class="field-input" type="number" min="0" step="${isRetail ? '0.5' : '1'}" placeholder="${autoV ? 'Auto $' + pFmt(autoV) : '—'}" value="${pOwn(s, f.key) || ''}" ${off ? 'disabled' : ''} onchange="pricingSetOwn('${p.key}', '${f.key}', this.value)">
       <span class="maint-sub" style="font-size:0.68rem;">${note}</span>
     </div>`;
   };
@@ -5303,7 +5309,9 @@ function pOwnHTML(p, r) {
 function pReviewReason(r, s) {
   if (r.missing) return { kind: 'missing', text: `Missing green cost for: ${r.missing.map(mEsc).join(', ')}. Add a cost per lb in Inventory.` };
   if (!s.confirmed) return { kind: 'new', text: 'New — set a price and confirm it.' };
-  if (r.suggested > (s.confirmedSuggested || 0)) return { kind: 'cost', text: `Green cost went up — suggested ${r.base} is now $${r.suggested} (was $${s.confirmedSuggested}). You charge $${pSavedPrice(s)}.` };
+  // Prices confirmed before 50-cent rounding are compared the old (whole-dollar) way, so they aren't flagged for nothing
+  const sugNow = s.r50 ? r.suggested : Math.round(r.suggestedExact);
+  if (sugNow > (s.confirmedSuggested || 0)) return { kind: 'cost', text: `Green cost went up — suggested ${r.base} is now $${pFmt(r.suggested)} (was $${pFmt(s.confirmedSuggested)}). You charge $${pFmt(pSavedPrice(s))}.` };
   return null;
 }
 
@@ -5333,7 +5341,7 @@ function pCardHTML(p, r, s, reason, editing) {
         <div class="maint-name">${mEsc(p.name)}</div>
         <div class="maint-sub">${tag} · green ${pMoney(r.rc.green)}/lb · ${lossNote} · roasted ${pMoney(r.rc.perLb)}/lb</div>
       </div>
-      <div class="pr-sugg">Suggested ${r.base} <b>$${r.suggested}</b></div>
+      <div class="pr-sugg">Suggested ${r.base} <b>$${pFmt(r.suggested)}</b></div>
     </div>
     ${msg}
     <div class="pr-sizes" id="${id}-sizes">${pSizesHTML(shown)}</div>
@@ -5348,21 +5356,21 @@ function pCardHTML(p, r, s, reason, editing) {
       </div>
       <div class="field-group">
         <span class="field-label">Your ${r.base} price</span>
-        <input class="field-input" type="number" min="0" step="1" placeholder="$${r.suggested}" value="${val}" oninput="pricingPreview('${p.key}', this.value)">
+        <input class="field-input" type="number" min="0" step="0.5" placeholder="$${pFmt(r.suggested)}" value="${val}" oninput="pricingPreview('${p.key}', this.value)">
       </div>
       ${r.base === '2lb' ? '' : `<label class="pr-check"><input type="checkbox" ${s.limited ? 'checked' : ''} onchange="pricingSetFlag('${p.key}', 'limited', this.checked)"> Limited (no 2lb/5lb)</label>`}
       <button class="btn btn-primary btn-sm" onclick="pricingConfirm('${p.key}')">✓ Confirm price</button>
       ${editing ? `<button class="btn btn-secondary btn-sm" onclick="pricingOpen('${p.key}')">Cancel</button>` : ''}
       ${hideBtn}
     </div>
-    <div class="maint-sub" style="margin-top:6px;">Leave the price blank to confirm the suggested $${r.suggested}.</div>
+    <div class="maint-sub" style="margin-top:6px;">Leave the price blank to confirm the suggested $${pFmt(r.suggested)}. Prices round to the nearest 50¢.</div>
     ${pOwnHTML(p, r)}
   </div>`;
 }
 
 function pRowHTML(p, r, s) {
   const cell = size => {
-    const v = r.prices[size] ? `$${r.prices[size]}` : '—';
+    const v = r.prices[size] ? `$${pFmt(r.prices[size])}` : '—';
     return size === r.base ? `<span class="pr-basecell">${v}</span>` : v;
   };
   const mb = r.margin[r.base];
