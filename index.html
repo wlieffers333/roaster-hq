@@ -160,6 +160,12 @@ nav {
 .ws-logo-prev { background: #fff; border-radius: 8px; padding: 10px; display: flex; justify-content: center; margin-bottom: 8px; }
 .ws-logo-prev img { max-height: 90px; max-width: 100%; object-fit: contain; }
 #modal-pickup { z-index: 9000; }
+.ws-sec { margin-top: 14px; }
+.ws-sec-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 2px; cursor: pointer; border-bottom: 1px solid var(--border); margin-bottom: 8px; min-height: 30px; }
+.ws-sec-head:hover .ws-section-title { color: var(--text2); }
+.ws-sec-head .ws-sort { margin: 0; }
+.ws-caret { display: inline-block; width: 12px; color: var(--accent2); }
+.ws-sec-count { color: var(--accent2); margin-left: 4px; }
 .ws-sample-item { border-style: dashed; margin-left: 8px; }
 .ws-sample { padding: 9px 12px; border: 1px solid var(--border); border-radius: 8px; margin-bottom: 8px; font-size: 0.76rem; color: var(--text2); background: rgba(0,0,0,0.12); }
 .ws-acct.prospect { border-style: dashed; }
@@ -3147,6 +3153,8 @@ function renderWholesale() {
       </div></div>`;
   };
   const accts = wsSortAccounts(wholesale.accounts.filter(a => !wsIsProspect(a)).map(a => ({ a, st: wsAccountStats(a.id) })));
+  const activeAccts = accts.filter(x => wsAccountActive(x.a, x.st));
+  const inactiveAccts = accts.filter(x => !wsAccountActive(x.a, x.st));
   const prospects = wholesale.accounts.filter(wsIsProspect).map(a => ({ a, smp: wsAccountSamples(a.id) }))
     .sort((x, y) => ((y.smp[0] || {}).date || y.a.createdAt || '').localeCompare((x.smp[0] || {}).date || x.a.createdAt || ''));
   const prospectCard = ({ a, smp }) => {
@@ -3195,16 +3203,38 @@ function renderWholesale() {
       <div><b>${wsLbs(lbsOf(all.filter(o => (o.date || '').startsWith(month))))}</b><span>this month</span></div>
       <div><b>${wsLbs(lbsOf(all.filter(o => (o.date || '').startsWith(year))))}</b><span>${year}</span></div>
       <div><b>${open.length}</b><span>open orders</span></div>
-      <div><b>${accts.length}</b><span>accounts</span></div>
+      <div><b>${activeAccts.length}</b><span>active accounts</span></div>
     </div>
-    <div class="ws-section-title">Open orders</div>
-    ${open.length ? open.sort((x, y) => (x.needBy || '9999').localeCompare(y.needBy || '9999') || (x.date || '').localeCompare(y.date || '')).map(o => orderCard(o, true)).join('') : '<div class="ws-empty">No open orders. Tap “+ Order” when one comes in.</div>'}
-    <div class="ws-acct-bar"><div class="ws-section-title">Accounts</div>
-      <label class="ws-sort">Sort by <select onchange="wsSetSort(this.value)">${WS_SORTS.map(([k, l]) => `<option value="${k}" ${wsSort === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>
-    ${accts.length ? accts.map(acctCard).join('') : '<div class="ws-empty">No accounts yet.</div>'}
-    <div class="ws-section-title">Prospects</div>
-    ${prospects.length ? prospects.map(prospectCard).join('') : '<div class="ws-empty">Cafés you\u2019ve pitched show up here. Tap “🧪 Log a sample” and type a new name.</div>'}
-    ${wsSampleResultsHTML()}`;
+    ${wsSection('open', 'Open orders', open.length, open.length ? open.sort((x, y) => (x.needBy || '9999').localeCompare(y.needBy || '9999') || (x.date || '').localeCompare(y.date || '')).map(o => orderCard(o, true)).join('') : '<div class="ws-empty">No open orders. Tap “+ Order” when one comes in.</div>', true)}
+    ${wsSection('accounts', 'Active accounts', activeAccts.length,
+      (activeAccts.length ? activeAccts.map(acctCard).join('') : '<div class="ws-empty">No active accounts right now.</div>'), true,
+      `<label class="ws-sort" onclick="event.stopPropagation()">Sort by <select onchange="wsSetSort(this.value)">${WS_SORTS.map(([k, l]) => `<option value="${k}" ${wsSort === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`)}
+    ${wsSection('prospects', 'Prospects', prospects.length, prospects.length ? prospects.map(prospectCard).join('') : '<div class="ws-empty">Cafés you\u2019ve pitched show up here. Tap “🧪 Log a sample” and type a new name.</div>', false)}
+    ${inactiveAccts.length ? wsSection('inactive', 'Inactive accounts', inactiveAccts.length, `<div class="ws-hint">No order in 4+ months. They move back up as soon as they order again.</div>${inactiveAccts.map(acctCard).join('')}`, false) : ''}
+    ${wsSamples().some(wsSampleSent) ? wsSection('results', 'Sample results', null, wsSampleResultsHTML(), false) : ''}`;
+}
+
+// Collapsible sections on the Wholesale tab (open/closed is remembered on this device)
+let wsSectionsOpen = (() => { try { return JSON.parse(localStorage.getItem('rhq-ws-open') || '{}'); } catch (e) { return {}; } })();
+function wsSection(key, title, count, body, defaultOpen, right) {
+  const open = wsSectionsOpen[key] !== undefined ? wsSectionsOpen[key] : defaultOpen;
+  return `<div class="ws-sec ${open ? 'open' : ''}">
+    <div class="ws-sec-head" onclick="wsToggleSection('${key}', ${open ? 'false' : 'true'})">
+      <span class="ws-section-title" style="margin:0;"><span class="ws-caret">${open ? '▾' : '▸'}</span> ${title}${count !== null && count !== undefined ? ` <span class="ws-sec-count">${count}</span>` : ''}</span>
+      ${open && right ? right : ''}
+    </div>
+    ${open ? `<div class="ws-sec-body">${body}</div>` : ''}
+  </div>`;
+}
+function wsToggleSection(key, open) {
+  wsSectionsOpen[key] = open;
+  try { localStorage.setItem('rhq-ws-open', JSON.stringify(wsSectionsOpen)); } catch (e) {}
+  renderWholesale();
+}
+// Active = an open order, or an order in the last 4 months
+function wsAccountActive(a, st) {
+  if (wholesale.orders.some(o => o.accountId === a.id && (o.status === 'waiting' || o.status === 'roasted'))) return true;
+  return !!st.last && wsDays(st.last) <= 120;
 }
 
 // ── Sorting the Accounts list (remembered on this device) ──
@@ -3446,7 +3476,7 @@ function wsSampleResultsHTML() {
   });
   const rows = Object.entries(by).sort((a, b) => b[1].sent - a[1].sent);
   if (!rows.length) return '';
-  return `<div class="ws-section-title">Sample results</div><div class="ws-results">
+  return `<div class="ws-results">
     <div class="ws-results-row head"><span>Coffee</span><span>Given</span><span>Loved</span><span>Ordered</span></div>
     ${rows.map(([name, r]) => `<div class="ws-results-row"><span>${mEsc(name)}</span><span>${r.sent}</span><span>${r.loved}</span><span>${r.ordered}${r.sent ? ` <span class="ws-meta">(${Math.round(r.ordered / r.sent * 100)}%)</span>` : ''}</span></div>`).join('')}</div>`;
 }
