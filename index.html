@@ -3304,9 +3304,7 @@ function pickupLabelHTML(o, n, of, printer) {
   const a = wsAccount(o.accountId) || { name: '?' };
   const color = printer === 'color';
   const logo = color ? wsLogos[a.id] : null;
-  const total = wsOrderTotal(o);
-  const pay = o.paid ? `<span class="pl-pay paid">PAID ✓</span>`
-    : total ? `<span class="pl-pay due">BALANCE DUE ${wsMoney(total)}</span>` : `<span class="pl-pay due">NOT PAID</span>`;
+  const pay = o.paid ? `<span class="pl-pay paid">PAID ✓</span>` : `<span class="pl-pay due">UNPAID</span>`;
   const items = o.items || [];
   const nameLen = Math.max(6, a.name.length);
   const bigName = Math.max(color ? 15 : 20, Math.min(color ? 30 : 40, Math.floor((color ? 560 : 640) / nameLen)));
@@ -3315,10 +3313,23 @@ function pickupLabelHTML(o, n, of, printer) {
     : `<div class="pl-name" style="font-size:${bigName}px;">${mEsc(a.name)}</div>`);
   const msg = (a.labelMsg || '').trim();
   const dense = items.length > (color ? (logo ? 3 : 5) : 9) ? ' dense' : '';
+  const fmtSize = sz => String(sz).replace(/^(\d+)(lb|oz)$/, '$1 $2');
+  // Usually it's one coffee: make it the main thing on the label. 2–3 coffees get bigger rows.
+  let itemsHTML;
+  if (items.length === 1) {
+    const it = items[0];
+    itemsHTML = `<div class="pl-items pl-solo"><span class="pl-box"></span><div>
+      <div class="pl-solo-name">${mEsc(it.name)}</div>
+      ${it.roastLevel ? `<div class="pl-solo-level">${mEsc(it.roastLevel)} roast</div>` : ''}
+      <div class="pl-solo-size">${fmtSize(it.size)} <span>×</span> ${it.qty}</div></div></div>`;
+  } else {
+    const few = items.length <= 3 ? ' few' : '';
+    itemsHTML = `<div class="pl-items${dense}${few}">${items.map(it => `<div class="pl-item"><span class="pl-box"></span><span class="pl-what">${mEsc(wsItemLabel(it))}</span><span class="pl-size">${fmtSize(it.size)} ×${it.qty}</span></div>`).join('')}</div>`;
+  }
   return `<div class="pl ${color ? 'pl-color' : 'pl-thermal'}">
     ${of > 1 ? `<div class="pl-count">Bag ${n} of ${of}</div>` : ''}
     ${head}
-    <div class="pl-items${dense}">${items.map(it => `<div class="pl-item"><span class="pl-box"></span><span class="pl-what">${mEsc(wsItemLabel(it))}</span><span class="pl-size">${it.size} ×${it.qty}</span></div>`).join('')}</div>
+    ${itemsHTML}
     ${msg ? `<div class="pl-msg">${mEsc(msg)}</div>` : ''}
     <div class="pl-foot">${pay}${o.note ? `<span class="pl-note">${mEsc(o.note)}</span>` : ''}</div>
   </div>`;
@@ -3342,6 +3353,23 @@ const PICKUP_CSS = `
   .pl-item { display: flex; align-items: center; gap: 8px; font-size: 13px; padding: 3px 0; }
   .pl-thermal .pl-item { font-size: 16px; padding: 6px 0; }
   .pl-items.dense .pl-item { font-size: 11px; padding: 1px 0; }
+  .pl-items.few { display: flex; flex-direction: column; justify-content: center; }
+  .pl-items.few .pl-item { font-size: 16px; padding: 6px 0; }
+  .pl-items.few .pl-box { width: 14px; height: 14px; }
+  .pl-thermal .pl-items.few .pl-box { width: 20px; height: 20px; }
+  .pl-thermal .pl-items.few .pl-item { font-size: 20px; padding: 12px 0; }
+  .pl-solo { display: flex; align-items: center; justify-content: center; gap: 14px; text-align: center; }
+  .pl-solo .pl-box { width: 16px; height: 16px; border-width: 2px; }
+  .pl-solo-name { font-size: 19px; font-weight: bold; line-height: 1.15; }
+  .pl-solo-level { font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: #555; margin-top: 2px; }
+  .pl-solo-size { font-size: 24px; font-weight: bold; margin-top: 4px; letter-spacing: 0.02em; }
+  .pl-solo-size span { font-weight: normal; color: #777; }
+  .pl-thermal .pl-solo { flex-direction: column; gap: 18px; }
+  .pl-thermal .pl-solo .pl-box { width: 26px; height: 26px; border-width: 2.5px; }
+  .pl-thermal .pl-solo-name { font-size: 30px; }
+  .pl-thermal .pl-solo-level { font-size: 15px; color: #000; margin-top: 6px; }
+  .pl-thermal .pl-solo-size { font-size: 44px; margin-top: 10px; }
+  .pl-thermal .pl-solo-size span { color: #000; }
   .pl-box { width: 11px; height: 11px; border: 1.5px solid #111; border-radius: 2px; flex-shrink: 0; box-sizing: border-box; }
   .pl-thermal .pl-box { width: 15px; height: 15px; }
   .pl-what { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
