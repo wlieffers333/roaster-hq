@@ -3287,7 +3287,7 @@ function wsAttentionItems() {
 //                        roasted?, feedback?: 'loved'|'okay'|'no', note?, convertedOrderId? }]
 // An account with prospect: true and no orders shows under Prospects.
 // ─────────────────────────────────────────
-const WS_SAMPLE_SIZES = ['4oz', '12oz'];
+const WS_SAMPLE_SIZES = ['4oz', '8oz', '12oz'];
 const WS_FEEDBACK = { loved: '😍 Loved it', okay: '🙂 It was okay', no: '🙅 Not for them' };
 let wsSampleDraft = null;
 
@@ -3342,7 +3342,7 @@ function wsDeleteSample(sampleId) {
 // ── "Log a sample" (handed over or dropped off without an order) ──
 function wsOpenSample(accountId) {
   if (!wholesaleLoaded) { showToast('⚠️ Not connected'); return; }
-  wsSampleDraft = { accountId: accountId || null, _search: '', _newName: '', date: wsToday(), key: null, name: '', roastLevel: null, size: '4oz', qty: 1, note: '' };
+  wsSampleDraft = { accountId: accountId || null, _search: '', _newName: '', date: wsToday(), key: null, name: '', roastLevel: null, size: '8oz', qty: 1, note: '' };
   wsRenderSampleModal();
   openModal('modal-ws-sample');
 }
@@ -3412,7 +3412,7 @@ function wsSaveSample() {
 }
 
 // ── Samples inside the order modal ──
-function wsDraftAddSample() { (wsDraft.samples || (wsDraft.samples = [])).push({ key: null, name: '', roastLevel: null, size: '4oz', qty: 1 }); wsRenderOrderModal(); }
+function wsDraftAddSample() { (wsDraft.samples || (wsDraft.samples = [])).push({ key: null, name: '', roastLevel: null, size: '8oz', qty: 1 }); wsRenderOrderModal(); }
 function wsDraftSampleSet(i, field, val) {
   const s = wsDraft.samples[i];
   if (!s) return;
