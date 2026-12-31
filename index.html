@@ -158,6 +158,15 @@ nav {
 .seg-switch { display: inline-flex; border: 1px solid var(--border); border-radius: 20px; padding: 3px; margin-bottom: 14px; background: var(--surface); }
 .seg-switch button { background: none; border: none; color: var(--text3); font-family: 'DM Mono', monospace; font-size: 0.7rem; letter-spacing: 0.1em; text-transform: uppercase; padding: 7px 16px; border-radius: 16px; cursor: pointer; }
 .seg-switch button.on { background: rgba(212,145,58,0.18); color: var(--accent2); }
+.ws-logo-prev { background: #fff; border-radius: 8px; padding: 10px; display: flex; justify-content: center; margin-bottom: 8px; }
+.ws-logo-prev img { max-height: 90px; max-width: 100%; object-fit: contain; }
+#modal-pickup { z-index: 9000; }
+.pickup-row { display: flex; align-items: center; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--border); font-size: 0.76rem; color: var(--text2); }
+.pickup-row.off { opacity: 0.5; }
+.pickup-prev { background: #e9e6e1; border-radius: 8px; padding: 14px; display: flex; justify-content: center; overflow: hidden; }
+.pickup-prev .pl { box-shadow: 0 2px 8px rgba(0,0,0,0.25); }
+.pickup-prev.thermal .pickup-prev-inner { zoom: 0.62; }
+@media (max-width: 580px) { .pickup-prev.color .pickup-prev-inner { zoom: 0.78; } }
 .nav-tabs { overflow-x: auto; scrollbar-width: none; }
 .nav-tabs::-webkit-scrollbar { display: none; }
 .nav-tab {
@@ -1569,6 +1578,7 @@ nav {
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;">
       <label class="btn btn-secondary" style="cursor:pointer;">⬆ Import Shopify orders<input type="file" accept=".json" style="display:none;" onchange="wsImportFile(this)" /></label>
+      <button class="btn btn-secondary" onclick="pickupOpen()">🏷 Pickup labels</button>
       <button class="btn btn-secondary" onclick="wsOpenAccountModal()">+ Account</button>
       <button class="btn btn-primary" onclick="wsOpenOrder()">+ Order</button>
     </div>
@@ -1771,6 +1781,20 @@ nav {
   </div>
 </div>
 
+<div class="overlay" id="modal-pickup">
+  <div class="modal" style="max-width:520px">
+    <div class="modal-head">
+      <div class="modal-title">Pickup labels</div>
+      <button class="modal-close" onclick="closeModal('modal-pickup')">✕</button>
+    </div>
+    <div class="modal-body" id="pickup-body"></div>
+    <div class="modal-foot">
+      <button class="btn btn-secondary" onclick="closeModal('modal-pickup')">Cancel</button>
+      <button class="btn btn-primary" id="pickup-print-btn" onclick="pickupPrint()">🏷 Print labels</button>
+    </div>
+  </div>
+</div>
+
 <div class="overlay" id="modal-ws-account">
   <div class="modal" style="max-width:440px">
     <div class="modal-head">
@@ -1782,6 +1806,7 @@ nav {
       <div class="form-group"><label class="form-label">Name</label><input class="form-input" id="ws-acct-name" placeholder="e.g. Momelie's Coffee" /></div>
       <div class="form-group"><label class="form-label">Contact (IG, email, phone)</label><input class="form-input" id="ws-acct-contact" placeholder="@momelies" /></div>
       <div class="form-group"><label class="form-label">Notes</label><input class="form-input" id="ws-acct-notes" placeholder="Usually 2× Benny's 5lb, pickup Fridays" /></div>
+      <div class="form-group"><label class="form-label">Logo (for pickup labels)</label><div id="ws-acct-logo"></div></div>
       <label style="display:flex;gap:8px;align-items:center;font-size:0.76rem;color:var(--text2);"><input type="checkbox" id="ws-acct-remind" /> Remind me when they haven't ordered in a while</label>
     </div>
     <div class="modal-foot">
@@ -1979,6 +2004,7 @@ nav {
     <div class="modal-body" id="print-sheet-body"></div>
     <div class="modal-foot">
       <button class="btn btn-secondary" onclick="closeModal('modal-print-sheet')">Close</button>
+      <button class="btn btn-secondary" id="pickup-from-roast" style="display:none;" onclick="pickupOpenFromRoast()">🏷 Pickup labels</button>
       <button class="btn btn-primary" onclick="printBatchSheet()">🖨 Print Batch Sheet</button>
     </div>
   </div>
@@ -2199,7 +2225,7 @@ async function load() {
       sbFetch('inventory?select=data&order=updated_at.asc'),
       sbFetch('blends?select=data&order=updated_at.asc'),
       sbFetch('roast_log?select=data&order=logged_at.asc'),
-      sbFetch('settings?select=key,value')
+      sbFetch('settings?select=key,value&key=not.like.wsLogo:*')
     ]);
     inventory = (invRows || []).map(r => r.data);
     blends = (blendRows || []).map(r => r.data);
@@ -2950,6 +2976,9 @@ function wsOpenAccountModal(id) {
   document.getElementById('ws-acct-notes').value = a.notes || '';
   document.getElementById('ws-acct-remind').checked = !a.noRemind;
   document.getElementById('ws-acct-delete').style.display = id ? '' : 'none';
+  wsLogoPending = undefined;
+  document.getElementById('ws-acct-logo').innerHTML = '';
+  wsRenderLogoField(id || null);
   openModal('modal-ws-account');
 }
 function wsSaveAccount() {
@@ -2958,8 +2987,10 @@ function wsSaveAccount() {
   const name = document.getElementById('ws-acct-name').value.trim();
   if (!name) { showToast('Give the account a name'); return; }
   const fields = { name, contact: document.getElementById('ws-acct-contact').value.trim(), notes: document.getElementById('ws-acct-notes').value.trim(), noRemind: !document.getElementById('ws-acct-remind').checked };
+  let acctId = id;
   if (id) Object.assign(wsAccount(id), fields);
-  else wholesale.accounts.push({ id: genId(), createdAt: wsToday(), ...fields });
+  else { acctId = genId(); wholesale.accounts.push({ id: acctId, createdAt: wsToday(), ...fields }); }
+  if (wsLogoPending !== undefined) { wsSaveLogo(acctId, wsLogoPending); wsLogoPending = undefined; }
   saveWholesale(); closeModal('modal-ws-account'); renderWholesale(); renderAttention();
 }
 function wsDeleteAccount() {
@@ -3041,6 +3072,7 @@ function renderWholesale() {
         ${o.status === 'delivered' ? '' : statusPill(o)}
         ${o.status !== 'delivered' ? `<button class="btn btn-secondary btn-sm" onclick="wsSetStatus('${o.id}','delivered')">Delivered ✓</button>` : ''}
         <button class="btn btn-sm ${o.paid ? 'btn-secondary' : 'btn-ghost'} ws-paid ${o.paid ? 'on' : ''}" onclick="wsTogglePaid('${o.id}')">${o.paid ? 'Paid ✓' : 'Mark paid'}</button>
+        <button class="btn-ghost" title="Pickup label" onclick="pickupOpen(['${o.id}'])">🏷</button>
         <button class="btn-ghost" title="Edit" onclick="wsOpenOrder({orderId:'${o.id}'})">✎</button>
         <button class="btn-ghost" title="Delete" onclick="wsDeleteOrder('${o.id}')">✕</button>
       </div></div>`;
@@ -3125,6 +3157,215 @@ function wsAttentionItems() {
   return items;
 }
 
+// ─────────────────────────────────────────
+// PICKUP LABELS — one label per carry bag for wholesale orders
+// Color 4×3 (with the café's logo) or thermal 4×6 (name only)
+// Logos live in settings as 'wsLogo:<accountId>' and load only when needed
+// ─────────────────────────────────────────
+let wsLogos = {};            // accountId → data URL
+let wsLogosLoaded = false;
+let wsLogoPending;           // in the account modal: undefined = unchanged, '' = remove, data URL = new
+let pickupSel = [];          // [{ orderId, on, labels }]
+let pickupPrinter = (() => { try { return localStorage.getItem('rhq-pickup-printer') || 'color'; } catch (e) { return 'color'; } })();
+
+async function wsLoadLogos(force) {
+  if (wsLogosLoaded && !force) return wsLogos;
+  try {
+    const rows = await sbFetch('settings?select=key,value&key=like.wsLogo:*');
+    wsLogos = {};
+    (rows || []).forEach(r => { if (r.value) wsLogos[r.key.slice(7)] = r.value; });
+    wsLogosLoaded = true;
+  } catch (e) { console.error('Could not load logos', e); }
+  return wsLogos;
+}
+async function wsSaveLogo(accountId, dataUrl) {
+  wsLogos[accountId] = dataUrl || undefined;
+  if (!dataUrl) delete wsLogos[accountId];
+  try {
+    await sbFetch('settings', {
+      method: 'POST',
+      headers: { 'Prefer': 'resolution=merge-duplicates' },
+      body: JSON.stringify([{ key: 'wsLogo:' + accountId, value: dataUrl || '' }])
+    });
+  } catch (e) { console.error(e); showToast('⚠️ Logo didn\u2019t save — check connection'); }
+}
+
+// Shrink an uploaded logo so it stays small in the cloud (max 600×300, keeps transparency)
+function wsShrinkImage(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const scale = Math.min(1, 600 / img.width, 300 / img.height);
+        const c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(img.width * scale));
+        c.height = Math.max(1, Math.round(img.height * scale));
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        let url = c.toDataURL('image/webp', 0.9);
+        if (!url.startsWith('data:image/webp')) url = c.toDataURL('image/png');
+        resolve(url);
+      };
+      img.onerror = reject;
+      img.src = reader.result;
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+// ── Account modal: logo ──
+async function wsRenderLogoField(accountId) {
+  const box = document.getElementById('ws-acct-logo');
+  if (!box) return;
+  let url = wsLogoPending !== undefined ? wsLogoPending : null;
+  if (wsLogoPending === undefined && accountId) { await wsLoadLogos(); url = wsLogos[accountId] || null; }
+  box.innerHTML = url
+    ? `<div class="ws-logo-prev"><img src="${url}" alt="logo" /></div>
+       <div style="display:flex;gap:8px;"><label class="btn btn-secondary btn-sm" style="cursor:pointer;">Change<input type="file" accept="image/*" style="display:none;" onchange="wsPickLogo(this)" /></label>
+       <button type="button" class="btn btn-ghost btn-sm" onclick="wsLogoPending=''; wsRenderLogoField(document.getElementById('ws-acct-id').value)">Remove</button></div>`
+    : `<label class="btn btn-secondary btn-sm" style="cursor:pointer;">+ Add logo<input type="file" accept="image/*" style="display:none;" onchange="wsPickLogo(this)" /></label>
+       <div class="ws-hint" style="padding:6px 0 0;">For pickup labels. A PNG from their website or Instagram works best.</div>`;
+}
+async function wsPickLogo(input) {
+  const f = input.files[0];
+  if (!f) return;
+  try { wsLogoPending = await wsShrinkImage(f); } catch (e) { showToast('Couldn\u2019t read that image'); return; }
+  wsRenderLogoField(document.getElementById('ws-acct-id').value);
+}
+
+// ── Pickup label dialog ──
+function pickupOpen(orderIds) {
+  if (!wholesaleLoaded) { showToast('⚠️ Not connected'); return; }
+  let ids = orderIds && orderIds.length ? orderIds : null;
+  const pool = ids
+    ? ids.map(id => wholesale.orders.find(o => o.id === id)).filter(Boolean)
+    : wholesale.orders.filter(o => o.status === 'waiting' || o.status === 'roasted');
+  if (!pool.length) { showToast('No open orders to label'); return; }
+  pickupSel = pool.map(o => ({ orderId: o.id, on: ids ? true : o.status === 'roasted', labels: Math.max(1, +o.labels || 1) }));
+  if (!pickupSel.some(x => x.on)) pickupSel.forEach(x => { x.on = true; });
+  wsLoadLogos().then(() => pickupRender());
+  pickupRender();
+  openModal('modal-pickup');
+}
+function pickupOpenFromRoast() {
+  const ids = [];
+  (_printActive || []).forEach(p => (p.wsOrders || []).forEach(w => { if (!ids.includes(w.orderId)) ids.push(w.orderId); }));
+  pickupOpen(ids);
+}
+function pickupSetPrinter(v) { pickupPrinter = v; try { localStorage.setItem('rhq-pickup-printer', v); } catch (e) {} pickupRender(); }
+function pickupToggle(i) { pickupSel[i].on = !pickupSel[i].on; pickupRender(); }
+function pickupLabels(i, n) { pickupSel[i].labels = Math.max(1, Math.min(9, n)); pickupRender(); }
+function pickupRender() {
+  const body = document.getElementById('pickup-body');
+  if (!body) return;
+  const rows = pickupSel.map((x, i) => {
+    const o = wholesale.orders.find(y => y.id === x.orderId);
+    const a = o ? wsAccount(o.accountId) || { name: '?' } : { name: '?' };
+    return `<div class="pickup-row ${x.on ? '' : 'off'}">
+      <label style="display:flex;gap:10px;align-items:flex-start;flex:1;cursor:pointer;"><input type="checkbox" ${x.on ? 'checked' : ''} onchange="pickupToggle(${i})" style="margin-top:3px;" />
+        <span><b>${mEsc(a.name)}</b>${wsLogos[a.id] ? ' <span class="ws-pill plan">logo</span>' : ''}<br><span class="ws-meta">${o ? wsItemsSummary(o) : ''}</span></span></label>
+      <div class="ws-qty" title="Carry bags"><button type="button" onclick="pickupLabels(${i},${x.labels - 1})">−</button><span>${x.labels}</span><button type="button" onclick="pickupLabels(${i},${x.labels + 1})">+</button></div>
+    </div>`;
+  }).join('');
+  const first = pickupSel.find(x => x.on);
+  const prev = first ? pickupLabelHTML(wholesale.orders.find(y => y.id === first.orderId), 1, first.labels, pickupPrinter) : '';
+  const total = pickupSel.filter(x => x.on).reduce((s, x) => s + x.labels, 0);
+  body.innerHTML = `
+    <div class="form-group"><label class="form-label">Printer</label>
+      <div class="ws-chips">${wsChip('Color label 4×3', pickupPrinter === 'color', "pickupSetPrinter('color')")}${wsChip('Thermal 4×6', pickupPrinter === 'thermal', "pickupSetPrinter('thermal')")}</div></div>
+    <div class="form-group"><label class="form-label">Orders <span style="text-transform:none;letter-spacing:0;">(− / + = how many carry bags)</span></label>${rows}</div>
+    ${prev ? `<div class="form-label" style="margin-bottom:6px;">Preview</div><div class="pickup-prev ${pickupPrinter}"><div class="pickup-prev-inner">${prev}</div></div>` : ''}`;
+  document.getElementById('pickup-print-btn').textContent = `🏷 Print ${total} label${total === 1 ? '' : 's'}`;
+}
+
+// The label itself. Works for both the dialog preview and the print window.
+function pickupLabelHTML(o, n, of, printer) {
+  if (!o) return '';
+  const a = wsAccount(o.accountId) || { name: '?' };
+  const color = printer === 'color';
+  const logo = color ? wsLogos[a.id] : null;
+  const total = wsOrderTotal(o);
+  const pay = o.paid ? `<span class="pl-pay paid">PAID ✓</span>`
+    : total ? `<span class="pl-pay due">BALANCE DUE ${wsMoney(total)}</span>` : `<span class="pl-pay due">NOT PAID</span>`;
+  const items = o.items || [];
+  const nameLen = Math.max(6, a.name.length);
+  const bigName = Math.max(color ? 15 : 20, Math.min(color ? 30 : 40, Math.floor((color ? 560 : 640) / nameLen)));
+  const head = logo
+    ? `<div class="pl-logo"><img src="${logo}" alt="" /></div><div class="pl-name-sm">${mEsc(a.name)}</div>`
+    : `<div class="pl-name" style="font-size:${bigName}px;">${mEsc(a.name)}</div>`;
+  const dense = items.length > (color ? (logo ? 3 : 5) : 9) ? ' dense' : '';
+  return `<div class="pl ${color ? 'pl-color' : 'pl-thermal'}">
+    ${of > 1 ? `<div class="pl-count">Bag ${n} of ${of}</div>` : ''}
+    ${head}
+    <div class="pl-items${dense}">${items.map(it => `<div class="pl-item"><span class="pl-box"></span><span class="pl-what">${mEsc(wsItemLabel(it))}</span><span class="pl-size">${it.size} ×${it.qty}</span></div>`).join('')}</div>
+    <div class="pl-foot">${pay}${o.note ? `<span class="pl-note">${mEsc(o.note)}</span>` : ''}</div>
+  </div>`;
+}
+
+const PICKUP_CSS = `
+  .pl { box-sizing: border-box; position: relative; display: flex; flex-direction: column; font-family: Arial, Helvetica, sans-serif; color: #111; background: #fff; overflow: hidden; }
+  .pl-color { width: 4in; height: 3in; padding: 0.16in 0.2in 0.14in; }
+  .pl-thermal { width: 3.7in; height: 5.7in; padding: 0.1in 0.05in; color: #000; }
+  .pl-count { position: absolute; top: 0.1in; right: 0.14in; font-size: 10px; font-weight: bold; letter-spacing: 0.05em; text-transform: uppercase; border: 1.5px solid currentColor; border-radius: 3px; padding: 1px 5px; }
+  .pl-logo { height: 0.95in; display: flex; align-items: center; justify-content: center; margin-bottom: 4px; }
+  .pl-logo img { max-height: 100%; max-width: 3.1in; object-fit: contain; }
+  .pl-name-sm { text-align: center; font-size: 11px; font-weight: bold; letter-spacing: 0.12em; text-transform: uppercase; margin-bottom: 8px; }
+  .pl-name { text-align: center; font-weight: bold; line-height: 1.08; letter-spacing: 0.02em; text-transform: uppercase; margin: 0.12in 0.25in 0.14in; overflow-wrap: anywhere; }
+  .pl-thermal .pl-name { margin: 0.3in 0.1in 0.3in; }
+  .pl-items { flex: 1; border-top: 1.5px solid #111; padding-top: 6px; overflow: hidden; }
+  .pl-item { display: flex; align-items: center; gap: 8px; font-size: 13px; padding: 3px 0; }
+  .pl-thermal .pl-item { font-size: 16px; padding: 6px 0; }
+  .pl-items.dense .pl-item { font-size: 11px; padding: 1px 0; }
+  .pl-box { width: 11px; height: 11px; border: 1.5px solid #111; border-radius: 2px; flex-shrink: 0; box-sizing: border-box; }
+  .pl-thermal .pl-box { width: 15px; height: 15px; }
+  .pl-what { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pl-size { font-weight: bold; white-space: nowrap; }
+  .pl-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; border-top: 1.5px solid #111; padding-top: 6px; }
+  .pl-pay { font-size: 12px; font-weight: bold; letter-spacing: 0.06em; white-space: nowrap; }
+  .pl-thermal .pl-pay { font-size: 17px; }
+  .pl-color .pl-pay.paid { color: #2e7d32; }
+  .pl-color .pl-pay.due { color: #b23b22; }
+  .pl-note { font-size: 11px; font-style: italic; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pl-thermal .pl-note { font-size: 14px; }
+`;
+
+function pickupPrint() {
+  const pages = [];
+  pickupSel.filter(x => x.on).forEach(x => {
+    const o = wholesale.orders.find(y => y.id === x.orderId);
+    if (!o) return;
+    if ((+o.labels || 1) !== x.labels) o.labels = x.labels;
+    for (let n = 1; n <= x.labels; n++) pages.push(pickupLabelHTML(o, n, x.labels, pickupPrinter));
+  });
+  if (!pages.length) { showToast('Pick at least one order'); return; }
+  saveWholesale();
+  const color = pickupPrinter === 'color';
+  const css = `@page { size: ${color ? '4in 3in' : '4in 6in'}; margin: ${color ? '0' : '0.15in'}; }
+    html, body { margin: 0; padding: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .pl-page { break-after: page; page-break-after: always; }
+    .pl-page:last-child { break-after: auto; page-break-after: auto; }
+    .tp-toolbar { display: flex; gap: 10px; margin: 12px; }
+    .tp-toolbar button { padding: 8px 16px; font-size: 14px; cursor: pointer; border-radius: 4px; }
+    @media screen { body { background: #eee; } .pl-page { margin: 12px; display: inline-block; box-shadow: 0 1px 4px rgba(0,0,0,0.25); } }
+    @media print { .tp-toolbar { display: none !important; } }
+    ${PICKUP_CSS}`;
+  const doc = `<div class="tp-toolbar"><button onclick="window.print()" style="background:#000;color:#fff;border:none;">Print</button></div>
+    ${pages.map(p => `<div class="pl-page">${p}</div>`).join('')}`;
+  const win = window.open('', '_blank');
+  if (!win) {
+    const overlay = document.createElement('div');
+    overlay.id = 'print-overlay';
+    overlay.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;background:#eee;z-index:9999;overflow:auto;';
+    overlay.innerHTML = `<style>${css}</style>${doc.replace('<button onclick="window.print()"', '<button onclick="document.getElementById(\'print-overlay\').remove()" style="background:#fff;border:1px solid #ccc;">Close</button><button onclick="window.print()"')}`;
+    document.body.appendChild(overlay);
+    return;
+  }
+  win.document.write(`<!DOCTYPE html><html><head><title>Pickup labels</title><style>${css}</style></head><body>${doc}</body></html>`);
+  win.document.close();
+}
+
+document.head.insertAdjacentHTML('beforeend', `<style>${PICKUP_CSS}</style>`);
 // Switch to a page from code (the tab buttons pass a click event; this doesn't need one)
 function goToPage(name) { showPage(name); }
 
@@ -5502,6 +5743,8 @@ function showPrintModal(active, totalGreen, dateStr) {
   _printDateStr = dateStr;
   const body = document.getElementById('print-sheet-body');
   body.innerHTML = buildBatchSheetHTML(active, totalGreen, dateStr, false);
+  const pk = document.getElementById('pickup-from-roast');
+  if (pk) pk.style.display = (active || []).some(p => (p.wsOrders || []).length) ? '' : 'none';
   openModal('modal-print-sheet');
 }
 
