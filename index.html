@@ -1807,6 +1807,7 @@ nav {
       <div class="form-group"><label class="form-label">Contact (IG, email, phone)</label><input class="form-input" id="ws-acct-contact" placeholder="@momelies" /></div>
       <div class="form-group"><label class="form-label">Notes</label><input class="form-input" id="ws-acct-notes" placeholder="Usually 2× Benny's 5lb, pickup Fridays" /></div>
       <div class="form-group"><label class="form-label">Logo (for pickup labels)</label><div id="ws-acct-logo"></div></div>
+      <div class="form-group"><label class="form-label">Note on their pickup label (optional)</label><input class="form-input" id="ws-acct-msg" maxlength="60" placeholder="e.g. Thanks for brewing with us!" /></div>
       <label style="display:flex;gap:8px;align-items:center;font-size:0.76rem;color:var(--text2);"><input type="checkbox" id="ws-acct-remind" /> Remind me when they haven't ordered in a while</label>
     </div>
     <div class="modal-foot">
@@ -2597,6 +2598,7 @@ function wsMatchProduct(item) {
   const n = wsNorm(item.name);
   return prods.find(p => wsNorm(p.name) === n) || prods.find(p => { const pn = wsNorm(p.name); return pn && n && (pn.includes(n) || n.includes(pn)); }) || null;
 }
+function wsIsShip(o) { return !!o && o.method === 'ship'; }
 function wsAccount(id) { return wholesale.accounts.find(a => a.id === id); }
 function wsAccountOrders(id) { return wholesale.orders.filter(o => o.accountId === id).sort((a, b) => (b.date || '').localeCompare(a.date || '')); }
 function wsItemLabel(it) { return `${it.name}${it.roastLevel ? ' (' + it.roastLevel + ')' : ''}`; }
@@ -2703,7 +2705,7 @@ function wsAddOrderToPlan(orderId, quiet) {
     if (!p) { p = wsNewPlannerItem(prod, level); if (!p) { missing.push(it.name); return; } plannerItems.push(p); }
     if (!p.bags) p.bags = {};
     p.bags[it.size] = (p.bags[it.size] || 0) + (+it.qty || 0);
-    (p.wsOrders || (p.wsOrders = [])).push({ orderId: o.id, idx, account: (wsAccount(o.accountId) || {}).name || 'Wholesale', size: it.size, qty: +it.qty || 0, needBy: o.needBy || null });
+    (p.wsOrders || (p.wsOrders = [])).push({ orderId: o.id, idx, account: (wsAccount(o.accountId) || {}).name || 'Wholesale', size: it.size, qty: +it.qty || 0, needBy: o.needBy || null, method: o.method || 'pickup' });
     added++;
   });
   if (missing.length) showToast(`Couldn\u2019t find ${missing.join(', ')} in your coffees — add it by hand`);
@@ -2749,7 +2751,7 @@ function renderWsWaiting() {
       const inPlan = wsOrderInPlan(o, refs);
       const due = o.needBy ? wsDays(o.needBy) : null;
       const dueTxt = o.needBy ? `<span class="ws-due ${due >= -1 ? 'soon' : ''}">need by ${wsFmtDate(o.needBy)}</span>` : '';
-      return `<div class="ws-row"><div><b>${mEsc(a.name)}</b> <span class="ws-items">${wsItemsSummary(o)}</span> ${dueTxt}</div>
+      return `<div class="ws-row"><div>${wsIsShip(o) ? '📦 ' : ''}<b>${mEsc(a.name)}</b> <span class="ws-items">${wsItemsSummary(o)}</span> ${dueTxt}</div>
         ${inPlan ? '<span class="ws-inplan">In plan ✓</span>' : `<button class="btn btn-secondary btn-sm" onclick="wsAddOrderToPlan('${o.id}')">Add to plan</button>`}</div>`;
     }).join('');
 }
@@ -2759,7 +2761,9 @@ function buildPackForHTML(active, forPrint, standaloneDate) {
   const groups = {};
   const order = [];
   (active || []).forEach(p => (p.wsOrders || []).forEach(w => {
-    if (!groups[w.account]) { groups[w.account] = { lines: [], needBy: w.needBy }; order.push(w.account); }
+    if (!groups[w.account]) { groups[w.account] = { lines: [], needBy: w.needBy, ship: false }; order.push(w.account); }
+    const live = wholesale.orders.find(x => x.id === w.orderId);
+    if (live ? wsIsShip(live) : w.method === 'ship') groups[w.account].ship = true;
     const label = (p.type === 'single' && p.roastLevel) ? `${p.name} (${p.roastLevel})` : p.name;
     groups[w.account].lines.push(`${label} ${w.size} ×${w.qty}`);
     if (w.needBy && (!groups[w.account].needBy || w.needBy < groups[w.account].needBy)) groups[w.account].needBy = w.needBy;
@@ -2781,7 +2785,7 @@ function buildPackForHTML(active, forPrint, standaloneDate) {
   const rows = order.map(name => {
     const g = groups[name];
     return `<div style="display:flex;gap:${forPrint ? '10px' : '8px'};align-items:flex-start;padding:6px 0;border-bottom:1px solid ${forPrint ? '#000' : 'rgba(0,0,0,0.06)'};">
-      ${box}<div style="flex:1;"><div style="font-weight:bold;font-size:0.82rem;color:${textColor};">${mEsc(name)}${g.needBy ? `<span style="font-weight:normal;font-size:0.7rem;color:${subColor};"> · need by ${wsFmtDate(g.needBy)}</span>` : ''}</div>
+      ${box}<div style="flex:1;"><div style="font-weight:bold;font-size:0.82rem;color:${textColor};">${g.ship ? '📦 ' : ''}${mEsc(name)}${g.ship ? `<span style="font-weight:normal;font-size:0.7rem;color:${subColor};"> · ship</span>` : ''}${g.needBy ? `<span style="font-weight:normal;font-size:0.7rem;color:${subColor};"> · need by ${wsFmtDate(g.needBy)}</span>` : ''}</div>
       <div style="font-size:0.76rem;color:${textColor};margin-top:2px;">${g.lines.map(mEsc).join('<br>')}</div></div></div>`;
   }).join('');
   const restRow = rest.length ? `<div style="padding:6px 0;font-size:0.74rem;color:${subColor};"><b>Retail / market:</b> ${rest.map(mEsc).join(', ')}</div>` : '';
@@ -2807,7 +2811,7 @@ function wsOpenOrder(opts) {
     wsDraft._editing = true;
     wsDraft._search = '';
   } else {
-    wsDraft = { id: null, accountId: opts.accountId || null, _search: '', date: wsToday(), needBy: '', source: '', note: '', items: [{ key: null, name: '', roastLevel: null, size: '', qty: 1, price: null }] };
+    wsDraft = { id: null, accountId: opts.accountId || null, method: ((opts.accountId && wsAccount(opts.accountId)) || {}).usualMethod || 'pickup', _search: '', date: wsToday(), needBy: '', source: '', note: '', items: [{ key: null, name: '', roastLevel: null, size: '', qty: 1, price: null }] };
     if (opts.repeat && opts.accountId) wsFillLast(true);
   }
   document.getElementById('ws-order-title').textContent = wsDraft._editing ? 'Edit wholesale order' : 'New wholesale order';
@@ -2870,6 +2874,9 @@ function wsRenderOrderModal() {
     <div class="form-group"><label class="form-label">Account</label>${acctHTML}</div>
     ${itemsHTML}
     <button type="button" class="btn btn-secondary btn-sm" onclick="wsAddItem()" style="margin-bottom:14px;">+ Another coffee</button>
+    <div class="form-group"><label class="form-label">How it goes out</label>
+      <div class="ws-chips">${wsChip('Pickup', d.method !== 'ship', "wsDraft.method='pickup'; wsRenderOrderModal()")}${wsChip('📦 Ship', d.method === 'ship', "wsDraft.method='ship'; wsRenderOrderModal()")}</div>
+      ${d.method === 'ship' && d._editing ? `<input class="form-input" style="margin-top:6px;" placeholder="Tracking number (optional)" value="${mEsc(d.tracking || '')}" onchange="wsDraft.tracking=this.value.trim()" />` : ''}</div>
     <div class="form-group"><label class="form-label">Where it came from</label>
       <div class="ws-chips">${WS_SOURCES.map(s => wsChip(s, d.source === s, `wsDraft.source = wsDraft.source === '${s}' ? '' : '${s}'; wsRenderOrderModal()`)).join('')}</div></div>
     <div class="ws-two">
@@ -2881,6 +2888,7 @@ function wsRenderOrderModal() {
 }
 function wsPickAccount(id) {
   wsDraft.accountId = id; wsDraft._search = '';
+  if (id && !wsDraft._editing) wsDraft.method = (wsAccount(id) || {}).usualMethod || 'pickup';
   // refresh prices for the account
   wsDraft.items.forEach(it => { if (it.key && it.size && !it._priceTouched) it.price = wsDefaultPrice(id, it.key, it.name, it.size, it.roastLevel) ?? it.price; });
   wsRenderOrderModal();
@@ -2928,6 +2936,12 @@ function wsSaveOrder() {
   const clean = { ...d };
   delete clean._editing; delete clean._search; delete clean._newAccount;
   clean.items = d.items.map(it => ({ key: it.key || null, name: it.name, roastLevel: it.roastLevel || null, size: it.size, qty: Math.max(1, +it.qty || 1), price: it.price === null || it.price === '' || it.price === undefined ? null : +it.price, ...(it.roasted ? { roasted: it.roasted } : {}) }));
+  clean.method = d.method === 'ship' ? 'ship' : 'pickup';
+  if (clean.method !== 'ship') delete clean.tracking;
+  const acctRec = wsAccount(d.accountId);
+  if (acctRec) acctRec.usualMethod = clean.method;
+  // keep the planner's copy in step
+  plannerItems.forEach(p => (p.wsOrders || []).forEach(w => { if (w.orderId === clean.id) w.method = clean.method; }));
   if (d._editing) {
     const i = wholesale.orders.findIndex(o => o.id === d.id);
     if (i >= 0) wholesale.orders[i] = clean;
@@ -2975,6 +2989,7 @@ function wsOpenAccountModal(id) {
   document.getElementById('ws-acct-contact').value = a.contact || '';
   document.getElementById('ws-acct-notes').value = a.notes || '';
   document.getElementById('ws-acct-remind').checked = !a.noRemind;
+  document.getElementById('ws-acct-msg').value = a.labelMsg || '';
   document.getElementById('ws-acct-delete').style.display = id ? '' : 'none';
   wsLogoPending = undefined;
   document.getElementById('ws-acct-logo').innerHTML = '';
@@ -2986,7 +3001,7 @@ function wsSaveAccount() {
   const id = document.getElementById('ws-acct-id').value;
   const name = document.getElementById('ws-acct-name').value.trim();
   if (!name) { showToast('Give the account a name'); return; }
-  const fields = { name, contact: document.getElementById('ws-acct-contact').value.trim(), notes: document.getElementById('ws-acct-notes').value.trim(), noRemind: !document.getElementById('ws-acct-remind').checked };
+  const fields = { name, contact: document.getElementById('ws-acct-contact').value.trim(), notes: document.getElementById('ws-acct-notes').value.trim(), noRemind: !document.getElementById('ws-acct-remind').checked, labelMsg: document.getElementById('ws-acct-msg').value.trim() };
   let acctId = id;
   if (id) Object.assign(wsAccount(id), fields);
   else { acctId = genId(); wholesale.accounts.push({ id: acctId, createdAt: wsToday(), ...fields }); }
@@ -3057,22 +3072,22 @@ function renderWholesale() {
   const lbsOf = list => list.reduce((s, o) => s + (o.items || []).reduce((t, it) => t + wsSizeOz(it.size) * (+it.qty || 0) / 16, 0), 0);
   const open = all.filter(o => o.status === 'waiting' || o.status === 'roasted');
   const unpaid = all.filter(o => o.status === 'delivered' && !o.paid);
-  const statusPill = o => o.status === 'roasted' ? '<span class="ws-pill roasted">Roasted · ready to deliver</span>'
+  const statusPill = o => o.status === 'roasted' ? `<span class="ws-pill roasted">Roasted · ready to ${wsIsShip(o) ? 'ship' : 'pick up'}</span>`
     : wsOrderInPlan(o, refs) ? '<span class="ws-pill plan">In roast plan</span>' : '<span class="ws-pill wait">Waiting to roast</span>';
   const orderCard = (o, showAcct) => {
     const a = wsAccount(o.accountId) || { name: '?' };
     const total = wsOrderTotal(o);
     return `<div class="ws-order">
       <div class="ws-order-main">
-        ${showAcct ? `<div class="ws-order-acct">${mEsc(a.name)}</div>` : ''}
+        ${showAcct ? `<div class="ws-order-acct">${mEsc(a.name)}${wsIsShip(o) ? ' <span class="ws-pill off">📦 Ship</span>' : ''}</div>` : (wsIsShip(o) ? '<span class="ws-pill off">📦 Ship</span> ' : '')}
         <div class="ws-items">${wsItemsSummary(o)}</div>
-        <div class="ws-meta">${wsFmtDate(o.date)}${o.source ? ' · ' + mEsc(o.source) : ''}${o.needBy ? ` · <span class="ws-due ${wsDays(o.needBy) >= -1 && o.status === 'waiting' ? 'soon' : ''}">need by ${wsFmtDate(o.needBy)}</span>` : ''}${total ? ' · ' + wsMoney(total) : ''}${o.note ? ' · ' + mEsc(o.note) : ''}</div>
+        <div class="ws-meta">${wsFmtDate(o.date)}${o.source ? ' · ' + mEsc(o.source) : ''}${o.needBy ? ` · <span class="ws-due ${wsDays(o.needBy) >= -1 && o.status === 'waiting' ? 'soon' : ''}">need by ${wsFmtDate(o.needBy)}</span>` : ''}${total ? ' · ' + wsMoney(total) : ''}${o.note ? ' · ' + mEsc(o.note) : ''}${o.status === 'delivered' && wsIsShip(o) ? ' · shipped' + (o.tracking ? ' · ' + mEsc(o.tracking) : '') : ''}</div>
       </div>
       <div class="ws-order-actions">
         ${o.status === 'delivered' ? '' : statusPill(o)}
-        ${o.status !== 'delivered' ? `<button class="btn btn-secondary btn-sm" onclick="wsSetStatus('${o.id}','delivered')">Delivered ✓</button>` : ''}
+        ${o.status !== 'delivered' ? `<button class="btn btn-secondary btn-sm" onclick="wsSetStatus('${o.id}','delivered')">${wsIsShip(o) ? 'Shipped ✓' : 'Picked up ✓'}</button>` : ''}
         <button class="btn btn-sm ${o.paid ? 'btn-secondary' : 'btn-ghost'} ws-paid ${o.paid ? 'on' : ''}" onclick="wsTogglePaid('${o.id}')">${o.paid ? 'Paid ✓' : 'Mark paid'}</button>
-        <button class="btn-ghost" title="Pickup label" onclick="pickupOpen(['${o.id}'])">🏷</button>
+        ${wsIsShip(o) ? '' : `<button class="btn-ghost" title="Pickup label" onclick="pickupOpen(['${o.id}'])">🏷</button>`}
         <button class="btn-ghost" title="Edit" onclick="wsOpenOrder({orderId:'${o.id}'})">✎</button>
         <button class="btn-ghost" title="Delete" onclick="wsDeleteOrder('${o.id}')">✕</button>
       </div></div>`;
@@ -3109,7 +3124,7 @@ function renderWholesale() {
     </div>
     <div class="ws-section-title">Open orders</div>
     ${open.length ? open.sort((x, y) => (x.needBy || '9999').localeCompare(y.needBy || '9999') || (x.date || '').localeCompare(y.date || '')).map(o => orderCard(o, true)).join('') : '<div class="ws-empty">No open orders. Tap “+ Order” when one comes in.</div>'}
-    ${unpaid.length ? `<div class="ws-section-title">Delivered, not paid</div>${unpaid.map(o => orderCard(o, true)).join('')}` : ''}
+    ${unpaid.length ? `<div class="ws-section-title">Picked up or shipped, not paid</div>${unpaid.map(o => orderCard(o, true)).join('')}` : ''}
     <div class="ws-acct-bar"><div class="ws-section-title">Accounts</div>
       <label class="ws-sort">Sort by <select onchange="wsSetSort(this.value)">${WS_SORTS.map(([k, l]) => `<option value="${k}" ${wsSort === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>
     ${accts.length ? accts.map(acctCard).join('') : '<div class="ws-empty">No accounts yet.</div>'}`;
@@ -3147,9 +3162,13 @@ function wsAttentionItems() {
   const others = notIn.length - items.length;
   if (others > 0) items.push({ id: 'ws-waiting', sig: notIn.map(o => o.id).sort().join(','), tone: 'amber', page: 'planner', text: `☕ <b>${others} wholesale order${others === 1 ? '' : 's'}</b> waiting to be roasted` });
   const ready = wholesale.orders.filter(o => o.status === 'roasted');
-  if (ready.length) items.push({ id: 'ws-ready', sig: ready.map(o => o.id).sort().join(','), tone: 'blue', page: 'wholesale', text: `🚚 <b>${ready.length} order${ready.length === 1 ? '' : 's'}</b> roasted and ready to deliver` });
+  if (ready.length) {
+    const nShip = ready.filter(wsIsShip).length, nPick = ready.length - nShip;
+    const parts = [nPick ? `${nPick} for pickup` : '', nShip ? `${nShip} to ship` : ''].filter(Boolean).join(', ');
+    items.push({ id: 'ws-ready', sig: ready.map(o => o.id).sort().join(','), tone: 'blue', page: 'wholesale', text: `🚚 <b>${ready.length} order${ready.length === 1 ? '' : 's'}</b> roasted and ready (${parts})` });
+  }
   const unpaid = wholesale.orders.filter(o => o.status === 'delivered' && !o.paid && wsDays(o.deliveredAt || o.date) >= 14);
-  if (unpaid.length) items.push({ id: 'ws-unpaid', sig: unpaid.map(o => o.id).sort().join(','), tone: 'amber', page: 'wholesale', text: `💵 <b>${unpaid.length} delivered order${unpaid.length === 1 ? '' : 's'}</b> not marked paid after 2 weeks` });
+  if (unpaid.length) items.push({ id: 'ws-unpaid', sig: unpaid.map(o => o.id).sort().join(','), tone: 'amber', page: 'wholesale', text: `💵 <b>${unpaid.length} order${unpaid.length === 1 ? '' : 's'}</b> picked up or shipped and not marked paid after 2 weeks` });
   const quiet = wholesale.accounts.map(a => ({ a, st: wsAccountStats(a.id) })).filter(x => x.st.quiet)
     .sort((x, y) => (wsDays(y.st.last) / y.st.gap) - (wsDays(x.st.last) / x.st.gap));
   quiet.slice(0, 3).forEach(({ a, st }) => items.push({ id: 'quiet:' + a.id, sig: st.last, reach: a.id, tone: 'blue', page: 'wholesale', text: `👋 <b>${mEsc(a.name)}</b> usually orders every ${st.gap} days. Last order was ${wsDays(st.last)} days ago` }));
@@ -3238,10 +3257,10 @@ async function wsPickLogo(input) {
 function pickupOpen(orderIds) {
   if (!wholesaleLoaded) { showToast('⚠️ Not connected'); return; }
   let ids = orderIds && orderIds.length ? orderIds : null;
-  const pool = ids
+  const pool = (ids
     ? ids.map(id => wholesale.orders.find(o => o.id === id)).filter(Boolean)
-    : wholesale.orders.filter(o => o.status === 'waiting' || o.status === 'roasted');
-  if (!pool.length) { showToast('No open orders to label'); return; }
+    : wholesale.orders.filter(o => o.status === 'waiting' || o.status === 'roasted')).filter(o => !wsIsShip(o));
+  if (!pool.length) { showToast(ids ? 'Those orders ship, so they don\u2019t need pickup labels' : 'No pickup orders to label'); return; }
   pickupSel = pool.map(o => ({ orderId: o.id, on: ids ? true : o.status === 'roasted', labels: Math.max(1, +o.labels || 1) }));
   if (!pickupSel.some(x => x.on)) pickupSel.forEach(x => { x.on = true; });
   wsLoadLogos().then(() => pickupRender());
@@ -3285,21 +3304,24 @@ function pickupLabelHTML(o, n, of, printer) {
   const a = wsAccount(o.accountId) || { name: '?' };
   const color = printer === 'color';
   const logo = color ? wsLogos[a.id] : null;
-  const total = wsOrderTotal(o);
-  const pay = o.paid ? `<span class="pl-pay paid">PAID ✓</span>`
-    : total ? `<span class="pl-pay due">BALANCE DUE ${wsMoney(total)}</span>` : `<span class="pl-pay due">NOT PAID</span>`;
   const items = o.items || [];
   const nameLen = Math.max(6, a.name.length);
   const bigName = Math.max(color ? 15 : 20, Math.min(color ? 30 : 40, Math.floor((color ? 560 : 640) / nameLen)));
-  const head = logo
+  const head = `<div class="pl-for">Roasted for</div>` + (logo
     ? `<div class="pl-logo"><img src="${logo}" alt="" /></div><div class="pl-name-sm">${mEsc(a.name)}</div>`
-    : `<div class="pl-name" style="font-size:${bigName}px;">${mEsc(a.name)}</div>`;
+    : `<div class="pl-name" style="font-size:${bigName}px;">${mEsc(a.name)}</div>`);
+  const msg = (a.labelMsg || '').trim();
   const dense = items.length > (color ? (logo ? 3 : 5) : 9) ? ' dense' : '';
+  const fmtSize = sz => String(sz).replace(/^(\d+)(lb|oz)$/, '$1 $2');
+  // Usually it's one coffee: make it the main thing on the label. 2–3 coffees get bigger rows.
+  const few = items.length <= 3 ? ' few' : '';
+  const itemsHTML = `<div class="pl-items${dense}${few}">${items.map(it => `<div class="pl-item"><span class="pl-box"></span><span class="pl-what">${mEsc(wsItemLabel(it))}</span><span class="pl-size">${fmtSize(it.size)} ×${it.qty}</span></div>`).join('')}</div>`;
   return `<div class="pl ${color ? 'pl-color' : 'pl-thermal'}">
     ${of > 1 ? `<div class="pl-count">Bag ${n} of ${of}</div>` : ''}
     ${head}
-    <div class="pl-items${dense}">${items.map(it => `<div class="pl-item"><span class="pl-box"></span><span class="pl-what">${mEsc(wsItemLabel(it))}</span><span class="pl-size">${it.size} ×${it.qty}</span></div>`).join('')}</div>
-    <div class="pl-foot">${pay}${o.note ? `<span class="pl-note">${mEsc(o.note)}</span>` : ''}</div>
+    ${itemsHTML}
+    ${msg ? `<div class="pl-msg">${mEsc(msg)}</div>` : ''}
+    ${o.note ? `<div class="pl-foot"><span class="pl-note">${mEsc(o.note)}</span></div>` : ''}
   </div>`;
 }
 
@@ -3308,25 +3330,30 @@ const PICKUP_CSS = `
   .pl-color { width: 4in; height: 3in; padding: 0.16in 0.2in 0.14in; }
   .pl-thermal { width: 3.7in; height: 5.7in; padding: 0.1in 0.05in; color: #000; }
   .pl-count { position: absolute; top: 0.1in; right: 0.14in; font-size: 10px; font-weight: bold; letter-spacing: 0.05em; text-transform: uppercase; border: 1.5px solid currentColor; border-radius: 3px; padding: 1px 5px; }
-  .pl-logo { height: 0.95in; display: flex; align-items: center; justify-content: center; margin-bottom: 4px; }
+  .pl-for { text-align: center; font-family: Georgia, 'Times New Roman', serif; font-style: italic; font-size: 15px; letter-spacing: 0.03em; color: #2b2b2b; margin-bottom: 3px; }
+  .pl-thermal .pl-for { font-size: 17px; color: #000; margin-top: 0.15in; }
+  .pl-msg { text-align: center; font-family: Georgia, 'Times New Roman', serif; font-style: italic; font-size: 12px; padding: 4px 0 6px; }
+  .pl-thermal .pl-msg { font-size: 16px; padding: 10px 0; }
+  .pl-logo { height: 0.8in; display: flex; align-items: center; justify-content: center; margin-bottom: 4px; }
   .pl-logo img { max-height: 100%; max-width: 3.1in; object-fit: contain; }
   .pl-name-sm { text-align: center; font-size: 11px; font-weight: bold; letter-spacing: 0.12em; text-transform: uppercase; margin-bottom: 8px; }
-  .pl-name { text-align: center; font-weight: bold; line-height: 1.08; letter-spacing: 0.02em; text-transform: uppercase; margin: 0.12in 0.25in 0.14in; overflow-wrap: anywhere; }
-  .pl-thermal .pl-name { margin: 0.3in 0.1in 0.3in; }
+  .pl-name { text-align: center; font-weight: bold; line-height: 1.08; letter-spacing: 0.02em; text-transform: uppercase; margin: 0.04in 0.25in 0.12in; overflow-wrap: anywhere; }
+  .pl-thermal .pl-name { margin: 0.05in 0.1in 0.3in; }
   .pl-items { flex: 1; border-top: 1.5px solid #111; padding-top: 6px; overflow: hidden; }
   .pl-item { display: flex; align-items: center; gap: 8px; font-size: 13px; padding: 3px 0; }
   .pl-thermal .pl-item { font-size: 16px; padding: 6px 0; }
   .pl-items.dense .pl-item { font-size: 11px; padding: 1px 0; }
+  .pl-items.few { display: flex; flex-direction: column; justify-content: center; }
+  .pl-items.few .pl-item { font-size: 17px; padding: 7px 0; }
+  .pl-items.few .pl-box { width: 14px; height: 14px; }
+  .pl-thermal .pl-items.few .pl-box { width: 20px; height: 20px; }
+  .pl-thermal .pl-items.few .pl-item { font-size: 20px; padding: 12px 0; }
   .pl-box { width: 11px; height: 11px; border: 1.5px solid #111; border-radius: 2px; flex-shrink: 0; box-sizing: border-box; }
   .pl-thermal .pl-box { width: 15px; height: 15px; }
   .pl-what { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .pl-size { font-weight: bold; white-space: nowrap; }
   .pl-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; border-top: 1.5px solid #111; padding-top: 6px; }
-  .pl-pay { font-size: 12px; font-weight: bold; letter-spacing: 0.06em; white-space: nowrap; }
-  .pl-thermal .pl-pay { font-size: 17px; }
-  .pl-color .pl-pay.paid { color: #2e7d32; }
-  .pl-color .pl-pay.due { color: #b23b22; }
-  .pl-note { font-size: 11px; font-style: italic; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pl-note { flex: 1; font-size: 11px; font-style: italic; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .pl-thermal .pl-note { font-size: 14px; }
 `;
 
@@ -5744,7 +5771,7 @@ function showPrintModal(active, totalGreen, dateStr) {
   const body = document.getElementById('print-sheet-body');
   body.innerHTML = buildBatchSheetHTML(active, totalGreen, dateStr, false);
   const pk = document.getElementById('pickup-from-roast');
-  if (pk) pk.style.display = (active || []).some(p => (p.wsOrders || []).length) ? '' : 'none';
+  if (pk) pk.style.display = (active || []).some(p => (p.wsOrders || []).some(w => { const o = wholesale.orders.find(x => x.id === w.orderId); return o ? !wsIsShip(o) : w.method !== 'ship'; })) ? '' : 'none';
   openModal('modal-print-sheet');
 }
 
