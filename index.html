@@ -140,7 +140,6 @@ nav {
 .ws-pill.plan { color: #8fb0cf; border-color: #4f6f8f; }
 .ws-pill.roasted { color: var(--green); border-color: var(--green2); }
 .ws-pill.quiet { color: #8fb0cf; border-color: #4f6f8f; }
-.ws-paid.on { color: var(--green); }
 .ws-acct { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; margin-bottom: 8px; }
 .ws-acct.quiet { border-left: 3px solid #6b8fb3; }
 .ws-acct-top { display: flex; justify-content: space-between; gap: 14px; padding: 12px 16px; cursor: pointer; flex-wrap: wrap; }
@@ -161,6 +160,20 @@ nav {
 .ws-logo-prev { background: #fff; border-radius: 8px; padding: 10px; display: flex; justify-content: center; margin-bottom: 8px; }
 .ws-logo-prev img { max-height: 90px; max-width: 100%; object-fit: contain; }
 #modal-pickup { z-index: 9000; }
+.ws-sec { margin-top: 14px; }
+.ws-sec-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 2px; cursor: pointer; border-bottom: 1px solid var(--border); margin-bottom: 8px; min-height: 30px; }
+.ws-sec-head:hover .ws-section-title { color: var(--text2); }
+.ws-sec-head .ws-sort { margin: 0; }
+.ws-caret { display: inline-block; width: 12px; color: var(--accent2); }
+.ws-sec-count { color: var(--accent2); margin-left: 4px; }
+.ws-sample-item { border-style: dashed; margin-left: 8px; }
+.ws-sample { padding: 9px 12px; border: 1px solid var(--border); border-radius: 8px; margin-bottom: 8px; font-size: 0.76rem; color: var(--text2); background: rgba(0,0,0,0.12); }
+.ws-acct.prospect { border-style: dashed; }
+.ws-results { border: 1px solid var(--border); border-radius: 8px; overflow: hidden; margin-bottom: 20px; }
+.ws-results-row { display: grid; grid-template-columns: 2fr 1fr 1fr 1.3fr; gap: 8px; padding: 8px 14px; font-size: 0.74rem; color: var(--text2); border-bottom: 1px solid var(--border); }
+.ws-results-row:last-child { border-bottom: none; }
+.ws-results-row.head { font-size: 0.6rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text3); background: var(--surface); }
+.attn-emoji { padding: 4px 8px; font-size: 0.9rem; }
 .pickup-row { display: flex; align-items: center; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--border); font-size: 0.76rem; color: var(--text2); }
 .pickup-row.off { opacity: 0.5; }
 .pickup-prev { background: #e9e6e1; border-radius: 8px; padding: 14px; display: flex; justify-content: center; overflow: hidden; }
@@ -1578,6 +1591,7 @@ nav {
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;">
       <label class="btn btn-secondary" style="cursor:pointer;">⬆ Import Shopify orders<input type="file" accept=".json" style="display:none;" onchange="wsImportFile(this)" /></label>
+      <button class="btn btn-secondary" onclick="wsOpenSample()">🧪 Log a sample</button>
       <button class="btn btn-secondary" onclick="pickupOpen()">🏷 Pickup labels</button>
       <button class="btn btn-secondary" onclick="wsOpenAccountModal()">+ Account</button>
       <button class="btn btn-primary" onclick="wsOpenOrder()">+ Order</button>
@@ -1781,6 +1795,20 @@ nav {
   </div>
 </div>
 
+<div class="overlay" id="modal-ws-sample">
+  <div class="modal" style="max-width:520px">
+    <div class="modal-head">
+      <div class="modal-title">🧪 Log a sample</div>
+      <button class="modal-close" onclick="wsCancelSample()">✕</button>
+    </div>
+    <div class="modal-body" id="ws-sample-body"></div>
+    <div class="modal-foot">
+      <button class="btn btn-secondary" onclick="wsCancelSample()">Cancel</button>
+      <button class="btn btn-primary" onclick="wsSaveSample()">Save sample</button>
+    </div>
+  </div>
+</div>
+
 <div class="overlay" id="modal-pickup">
   <div class="modal" style="max-width:520px">
     <div class="modal-head">
@@ -1808,6 +1836,7 @@ nav {
       <div class="form-group"><label class="form-label">Notes</label><input class="form-input" id="ws-acct-notes" placeholder="Usually 2× Benny's 5lb, pickup Fridays" /></div>
       <div class="form-group"><label class="form-label">Logo (for pickup labels)</label><div id="ws-acct-logo"></div></div>
       <div class="form-group"><label class="form-label">Note on their pickup label (optional)</label><input class="form-input" id="ws-acct-msg" maxlength="60" placeholder="e.g. Thanks for brewing with us!" /></div>
+      <label id="ws-acct-prospect-row" style="display:flex;gap:8px;align-items:center;font-size:0.76rem;color:var(--text2);margin-bottom:8px;"><input type="checkbox" id="ws-acct-prospect" /> Prospect (not a customer yet)</label>
       <label style="display:flex;gap:8px;align-items:center;font-size:0.76rem;color:var(--text2);"><input type="checkbox" id="ws-acct-remind" /> Remind me when they haven't ordered in a while</label>
     </div>
     <div class="modal-foot">
@@ -2491,7 +2520,7 @@ function importData(input) {
       document.getElementById('max-batch').value = maxBatch;
       if (data.pricing && typeof data.pricing === 'object') { pricing = mergePricing(data.pricing); savePricing(); }
       if (data.maintenance && Array.isArray(data.maintenance.tasks)) { maintenance = data.maintenance; ensureMaintenanceTasks(); }
-      if (data.wholesale && Array.isArray(data.wholesale.orders)) { wholesale = { accounts: data.wholesale.accounts || [], orders: data.wholesale.orders }; wholesaleLoaded = true; saveWholesale(); }
+      if (data.wholesale && Array.isArray(data.wholesale.orders)) { wholesale = { accounts: data.wholesale.accounts || [], orders: data.wholesale.orders, samples: data.wholesale.samples || [] }; wholesaleLoaded = true; saveWholesale(); }
 
       const newInventoryIds = new Set(inventory.map(c => c.id));
       const newBlendIds = new Set(blends.map(b => b.id));
@@ -2556,7 +2585,7 @@ function wsLoadSetting(row) {
   try {
     const v = row ? (typeof row.value === 'string' ? JSON.parse(row.value) : row.value) : null;
     if (v && typeof v === 'object') {
-      wholesale = { accounts: Array.isArray(v.accounts) ? v.accounts : [], orders: Array.isArray(v.orders) ? v.orders : [] };
+      wholesale = { accounts: Array.isArray(v.accounts) ? v.accounts : [], orders: Array.isArray(v.orders) ? v.orders : [], samples: Array.isArray(v.samples) ? v.samples : [] };
     }
     wholesaleLoaded = true;
   } catch (e) { console.error('Bad wholesale setting', e); wholesaleLoaded = false; }
@@ -2602,7 +2631,11 @@ function wsIsShip(o) { return !!o && o.method === 'ship'; }
 function wsAccount(id) { return wholesale.accounts.find(a => a.id === id); }
 function wsAccountOrders(id) { return wholesale.orders.filter(o => o.accountId === id).sort((a, b) => (b.date || '').localeCompare(a.date || '')); }
 function wsItemLabel(it) { return `${it.name}${it.roastLevel ? ' (' + it.roastLevel + ')' : ''}`; }
-function wsItemsSummary(o) { return (o.items || []).map(it => `${mEsc(wsItemLabel(it))} ${it.size} ×${it.qty}`).join(', '); }
+function wsItemsSummary(o) {
+  const main = (o.items || []).map(it => `${mEsc(wsItemLabel(it))} ${it.size} ×${it.qty}`).join(', ');
+  const smp = (wholesale.samples || []).filter(sm => sm.orderId === o.id).map(sm => `🧪 ${mEsc(sm.name)} ${sm.size}${sm.qty > 1 ? ' ×' + sm.qty : ''}`).join(', ');
+  return smp ? `${main} + ${smp}` : main;
+}
 function wsOrderTotal(o) { return (o.items || []).reduce((s, it) => s + (+it.price || 0) * (+it.qty || 0), 0); }
 
 // Price to start with: what this account paid last time for the same bag, else your Pricing tab
@@ -2668,7 +2701,8 @@ function wsPlanRefs() {
 function wsOrderInPlan(o, refs) {
   refs = refs || wsPlanRefs();
   const todo = (o.items || []).map((it, i) => i).filter(i => !o.items[i].roasted);
-  return todo.length > 0 && todo.every(i => refs.has(o.id + ':' + i));
+  const smp = wsOrderSamples(o.id).filter(sm => !sm.roasted).map(sm => 's:' + sm.id);
+  return (todo.length + smp.length) > 0 && todo.every(i => refs.has(o.id + ':' + i)) && smp.every(k => refs.has(o.id + ':' + k));
 }
 function wsWaitingOrders() {
   return wholesale.orders.filter(o => o.status === 'waiting')
@@ -2708,6 +2742,21 @@ function wsAddOrderToPlan(orderId, quiet) {
     (p.wsOrders || (p.wsOrders = [])).push({ orderId: o.id, idx, account: (wsAccount(o.accountId) || {}).name || 'Wholesale', size: it.size, qty: +it.qty || 0, needBy: o.needBy || null, method: o.method || 'pickup' });
     added++;
   });
+  wsOrderSamples(o.id).forEach(sm => {
+    const ref = 's:' + sm.id;
+    if (sm.roasted || refs.has(o.id + ':' + ref)) return;
+    const prod = wsMatchProduct(sm);
+    if (!prod) { missing.push(sm.name + ' sample'); return; }
+    const level = sm.roastLevel || null;
+    let p = plannerItems.find(x => !x.testRoast && (prod.type === 'blend'
+      ? (x.type === 'blend' && 'b:' + x.blendId === prod.key)
+      : (x.type === 'single' && 'c:' + x.coffeeId === prod.key && (x.roastLevel || null) === level)));
+    if (!p) { p = wsNewPlannerItem(prod, level); if (!p) { missing.push(sm.name + ' sample'); return; } plannerItems.push(p); }
+    if (!p.bags) p.bags = {};
+    p.bags[sm.size] = (p.bags[sm.size] || 0) + (+sm.qty || 1);
+    (p.wsOrders || (p.wsOrders = [])).push({ orderId: o.id, idx: ref, sampleId: sm.id, sample: true, account: (wsAccount(o.accountId) || {}).name || 'Wholesale', size: sm.size, qty: +sm.qty || 1, needBy: o.needBy || null, method: o.method || 'pickup' });
+    added++;
+  });
   if (missing.length) showToast(`Couldn\u2019t find ${missing.join(', ')} in your coffees — add it by hand`);
   if (!quiet) { renderPlanner(); renderSummary(); checkForCombineOpportunity(); renderWsWaiting(); renderAttention(); }
   return added;
@@ -2728,9 +2777,15 @@ function wsMarkRoasted(active) {
   let changed = false;
   (active || []).forEach(p => (p.wsOrders || []).forEach(w => {
     const o = wholesale.orders.find(x => x.id === w.orderId);
+    if (w.sampleId) {
+      const sm = wsSamples().find(x => x.id === w.sampleId);
+      if (sm) { sm.roasted = today; changed = true; }
+      if (o && o.status === 'waiting' && o.items.every(it => it.roasted) && wsOrderSamples(o.id).every(x => x.roasted)) { o.status = 'roasted'; o.roastedAt = today; }
+      return;
+    }
     if (!o || !o.items[w.idx]) return;
     o.items[w.idx].roasted = today;
-    if (o.status === 'waiting' && o.items.every(it => it.roasted)) { o.status = 'roasted'; o.roastedAt = today; }
+    if (o.status === 'waiting' && o.items.every(it => it.roasted) && wsOrderSamples(o.id).every(x => x.roasted)) { o.status = 'roasted'; o.roastedAt = today; }
     changed = true;
   }));
   if (changed) saveWholesale();
@@ -2765,7 +2820,7 @@ function buildPackForHTML(active, forPrint, standaloneDate) {
     const live = wholesale.orders.find(x => x.id === w.orderId);
     if (live ? wsIsShip(live) : w.method === 'ship') groups[w.account].ship = true;
     const label = (p.type === 'single' && p.roastLevel) ? `${p.name} (${p.roastLevel})` : p.name;
-    groups[w.account].lines.push(`${label} ${w.size} ×${w.qty}`);
+    groups[w.account].lines.push(w.sample ? `🧪 Sample: ${label} ${w.size}${w.qty > 1 ? ' ×' + w.qty : ''}` : `${label} ${w.size} ×${w.qty}`);
     if (w.needBy && (!groups[w.account].needBy || w.needBy < groups[w.account].needBy)) groups[w.account].needBy = w.needBy;
   }));
   if (!order.length) return '';
@@ -2809,6 +2864,7 @@ function wsOpenOrder(opts) {
     if (!o) return;
     wsDraft = JSON.parse(JSON.stringify(o));
     wsDraft._editing = true;
+    wsDraft.samples = wsOrderSamples(o.id).map(sm => ({ id: sm.id, key: sm.key, name: sm.name, roastLevel: sm.roastLevel, size: sm.size, qty: sm.qty }));
     wsDraft._search = '';
   } else {
     wsDraft = { id: null, accountId: opts.accountId || null, method: ((opts.accountId && wsAccount(opts.accountId)) || {}).usualMethod || 'pickup', _search: '', date: wsToday(), needBy: '', source: '', note: '', items: [{ key: null, name: '', roastLevel: null, size: '', qty: 1, price: null }] };
@@ -2874,6 +2930,7 @@ function wsRenderOrderModal() {
     <div class="form-group"><label class="form-label">Account</label>${acctHTML}</div>
     ${itemsHTML}
     <button type="button" class="btn btn-secondary btn-sm" onclick="wsAddItem()" style="margin-bottom:14px;">+ Another coffee</button>
+    ${wsDraftSamplesHTML()}
     <div class="form-group"><label class="form-label">How it goes out</label>
       <div class="ws-chips">${wsChip('Pickup', d.method !== 'ship', "wsDraft.method='pickup'; wsRenderOrderModal()")}${wsChip('📦 Ship', d.method === 'ship', "wsDraft.method='ship'; wsRenderOrderModal()")}</div>
       ${d.method === 'ship' && d._editing ? `<input class="form-input" style="margin-top:6px;" placeholder="Tracking number (optional)" value="${mEsc(d.tracking || '')}" onchange="wsDraft.tracking=this.value.trim()" />` : ''}</div>
@@ -2884,7 +2941,7 @@ function wsRenderOrderModal() {
       <div class="form-group"><label class="form-label">Order date</label><input class="form-input" type="date" value="${d.date || ''}" onchange="wsDraft.date=this.value" /></div>
     </div>
     <div class="form-group"><label class="form-label">Note (optional)</label><input class="form-input" value="${mEsc(d.note || '')}" onchange="wsDraft.note=this.value" placeholder="e.g. pickup Saturday" /></div>
-    ${d._editing ? `<div class="ws-chips">${wsChip(d.paid ? 'Paid ✓' : 'Not paid', d.paid, 'wsDraft.paid=!wsDraft.paid; wsRenderOrderModal()')}</div>` : ''}`;
+`;
 }
 function wsPickAccount(id) {
   wsDraft.accountId = id; wsDraft._search = '';
@@ -2933,8 +2990,13 @@ function wsSaveOrder() {
     const prod = it.key ? prods.find(p => p.key === it.key) : null;
     if (prod && prod.levels.length > 1 && !it.roastLevel) { showToast(`Pick a roast level for ${prod.name}`); return; }
   }
+  for (const sm of (d.samples || [])) {
+    if (!sm.key) { showToast('Pick a coffee for the sample, or remove it'); return; }
+    const sp = prods.find(p => p.key === sm.key);
+    if (sp && sp.levels.length > 1 && !sm.roastLevel) { showToast(`Pick a roast level for the ${sp.name} sample`); return; }
+  }
   const clean = { ...d };
-  delete clean._editing; delete clean._search; delete clean._newAccount;
+  delete clean._editing; delete clean._search; delete clean._newAccount; delete clean.samples;
   clean.items = d.items.map(it => ({ key: it.key || null, name: it.name, roastLevel: it.roastLevel || null, size: it.size, qty: Math.max(1, +it.qty || 1), price: it.price === null || it.price === '' || it.price === undefined ? null : +it.price, ...(it.roasted ? { roasted: it.roasted } : {}) }));
   clean.method = d.method === 'ship' ? 'ship' : 'pickup';
   if (clean.method !== 'ship') delete clean.tracking;
@@ -2948,7 +3010,9 @@ function wsSaveOrder() {
   } else {
     clean.id = genId(); clean.status = 'waiting'; clean.paid = false;
     wholesale.orders.push(clean);
+    wsCheckConversions(clean);
   }
+  wsSyncOrderSamples(clean, d.samples);
   saveWholesale();
   wsDraft = null;
   closeModal('modal-ws-order');
@@ -2961,19 +3025,14 @@ function wsSetStatus(id, status) {
   const o = wholesale.orders.find(x => x.id === id);
   if (!o) return;
   o.status = status;
-  if (status === 'delivered') o.deliveredAt = wsToday();
+  if (status === 'delivered') { o.deliveredAt = wsToday(); wsOrderSamples(o.id).forEach(sm => { if (!sm.sentAt) sm.sentAt = o.deliveredAt; }); }
   if (status === 'waiting') { delete o.roastedAt; delete o.deliveredAt; (o.items || []).forEach(it => delete it.roasted); }
   saveWholesale(); renderWholesale(); renderWsWaiting(); renderAttention();
-}
-function wsTogglePaid(id) {
-  const o = wholesale.orders.find(x => x.id === id);
-  if (!o) return;
-  o.paid = !o.paid;
-  saveWholesale(); renderWholesale(); renderAttention();
 }
 function wsDeleteOrder(id) {
   if (!confirm('Delete this order?')) return;
   wholesale.orders = wholesale.orders.filter(o => o.id !== id);
+  wholesale.samples = wsSamples().filter(sm => sm.orderId !== id);
   // unlink from the planner
   plannerItems.forEach(p => { if (p.wsOrders) p.wsOrders = p.wsOrders.filter(w => w.orderId !== id); });
   saveWholesale(); renderWholesale(); renderWsWaiting(); renderAttention();
@@ -2990,6 +3049,9 @@ function wsOpenAccountModal(id) {
   document.getElementById('ws-acct-notes').value = a.notes || '';
   document.getElementById('ws-acct-remind').checked = !a.noRemind;
   document.getElementById('ws-acct-msg').value = a.labelMsg || '';
+  const hasOrders = id && wholesale.orders.some(o => o.accountId === id);
+  document.getElementById('ws-acct-prospect').checked = !!a.prospect && !hasOrders;
+  document.getElementById('ws-acct-prospect-row').style.display = hasOrders ? 'none' : 'flex';
   document.getElementById('ws-acct-delete').style.display = id ? '' : 'none';
   wsLogoPending = undefined;
   document.getElementById('ws-acct-logo').innerHTML = '';
@@ -3001,7 +3063,7 @@ function wsSaveAccount() {
   const id = document.getElementById('ws-acct-id').value;
   const name = document.getElementById('ws-acct-name').value.trim();
   if (!name) { showToast('Give the account a name'); return; }
-  const fields = { name, contact: document.getElementById('ws-acct-contact').value.trim(), notes: document.getElementById('ws-acct-notes').value.trim(), noRemind: !document.getElementById('ws-acct-remind').checked, labelMsg: document.getElementById('ws-acct-msg').value.trim() };
+  const fields = { name, contact: document.getElementById('ws-acct-contact').value.trim(), notes: document.getElementById('ws-acct-notes').value.trim(), noRemind: !document.getElementById('ws-acct-remind').checked, labelMsg: document.getElementById('ws-acct-msg').value.trim(), prospect: document.getElementById('ws-acct-prospect').checked };
   let acctId = id;
   if (id) Object.assign(wsAccount(id), fields);
   else { acctId = genId(); wholesale.accounts.push({ id: acctId, createdAt: wsToday(), ...fields }); }
@@ -3071,7 +3133,6 @@ function renderWholesale() {
   const year = wsToday().slice(0, 4), month = wsToday().slice(0, 7);
   const lbsOf = list => list.reduce((s, o) => s + (o.items || []).reduce((t, it) => t + wsSizeOz(it.size) * (+it.qty || 0) / 16, 0), 0);
   const open = all.filter(o => o.status === 'waiting' || o.status === 'roasted');
-  const unpaid = all.filter(o => o.status === 'delivered' && !o.paid);
   const statusPill = o => o.status === 'roasted' ? `<span class="ws-pill roasted">Roasted · ready to ${wsIsShip(o) ? 'ship' : 'pick up'}</span>`
     : wsOrderInPlan(o, refs) ? '<span class="ws-pill plan">In roast plan</span>' : '<span class="ws-pill wait">Waiting to roast</span>';
   const orderCard = (o, showAcct) => {
@@ -3086,13 +3147,34 @@ function renderWholesale() {
       <div class="ws-order-actions">
         ${o.status === 'delivered' ? '' : statusPill(o)}
         ${o.status !== 'delivered' ? `<button class="btn btn-secondary btn-sm" onclick="wsSetStatus('${o.id}','delivered')">${wsIsShip(o) ? 'Shipped ✓' : 'Picked up ✓'}</button>` : ''}
-        <button class="btn btn-sm ${o.paid ? 'btn-secondary' : 'btn-ghost'} ws-paid ${o.paid ? 'on' : ''}" onclick="wsTogglePaid('${o.id}')">${o.paid ? 'Paid ✓' : 'Mark paid'}</button>
         ${wsIsShip(o) ? '' : `<button class="btn-ghost" title="Pickup label" onclick="pickupOpen(['${o.id}'])">🏷</button>`}
         <button class="btn-ghost" title="Edit" onclick="wsOpenOrder({orderId:'${o.id}'})">✎</button>
         <button class="btn-ghost" title="Delete" onclick="wsDeleteOrder('${o.id}')">✕</button>
       </div></div>`;
   };
-  const accts = wsSortAccounts(wholesale.accounts.map(a => ({ a, st: wsAccountStats(a.id) })));
+  const accts = wsSortAccounts(wholesale.accounts.filter(a => !wsIsProspect(a)).map(a => ({ a, st: wsAccountStats(a.id) })));
+  const activeAccts = accts.filter(x => wsAccountActive(x.a, x.st));
+  const inactiveAccts = accts.filter(x => !wsAccountActive(x.a, x.st));
+  const prospects = wholesale.accounts.filter(wsIsProspect).map(a => ({ a, smp: wsAccountSamples(a.id) }))
+    .sort((x, y) => ((y.smp[0] || {}).date || y.a.createdAt || '').localeCompare((x.smp[0] || {}).date || x.a.createdAt || ''));
+  const prospectCard = ({ a, smp }) => {
+    const openNow = wsOpenAccount === a.id;
+    const last = smp[0];
+    const fb = smp.find(x => x.feedback);
+    return `<div class="ws-acct prospect">
+      <div class="ws-acct-top" onclick="wsToggleAccount('${a.id}')"><div>
+        <div class="ws-acct-name">${mEsc(a.name)} <span class="ws-pill off">Prospect</span>${fb ? ' <span class="ws-pill plan">' + WS_FEEDBACK[fb.feedback] + '</span>' : ''}</div>
+        <div class="ws-meta">${last ? `Sample: ${mEsc(wsSampleLabel(last))} · ${wsFmtDate(wsSampleSent(last) || last.date)} (${wsAgo(wsSampleSent(last) || last.date)})` : 'No samples yet'}${smp.length > 1 ? ` · ${smp.length} samples` : ''}${a.contact ? ' · ' + mEsc(a.contact) : ''}</div>
+        ${a.notes ? `<div class="ws-meta">📝 ${mEsc(a.notes)}</div>` : ''}
+      </div></div>
+      ${openNow ? `<div class="ws-acct-body">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+          <button class="btn btn-secondary btn-sm" onclick="wsOpenSample('${a.id}')">🧪 Log a sample</button>
+          <button class="btn btn-primary btn-sm" onclick="wsOpenOrder({accountId:'${a.id}'})">+ First order</button>
+          <button class="btn btn-secondary btn-sm" onclick="wsOpenAccountModal('${a.id}')">Edit</button>
+        </div>${wsSamplesSectionHTML(a.id)}</div>` : ''}
+    </div>`;
+  };
   const acctCard = ({ a, st }) => {
     const openNow = wsOpenAccount === a.id;
     const bagTxt = WS_SIZES.concat(BAG_SIZES.filter(b => !WS_SIZES.some(w => w.label === b.label))).filter(s => st.bags[s.label]).map(s => `${st.bags[s.label]}×${s.label}`).join(', ');
@@ -3100,7 +3182,7 @@ function renderWholesale() {
     return `<div class="ws-acct ${st.quiet ? 'quiet' : ''}">
       <div class="ws-acct-top" onclick="wsToggleAccount('${a.id}')">
         <div>
-          <div class="ws-acct-name">${mEsc(a.name)}${st.quiet ? ' <span class="ws-pill quiet">Quiet lately</span>' : ''}${st.inactive ? ' <span class="ws-pill off">Inactive</span>' : ''}${a.noRemind ? ' <span class="ws-pill off">No reminders</span>' : ''}</div>
+          <div class="ws-acct-name">${mEsc(a.name)}${a.prospect && wsSamples().some(x => x.accountId === a.id && x.convertedOrderId) ? ' <span class="ws-pill roasted">🧪 Won with a sample</span>' : ''}${st.quiet ? ' <span class="ws-pill quiet">Quiet lately</span>' : ''}${st.inactive ? ' <span class="ws-pill off">Inactive</span>' : ''}${a.noRemind ? ' <span class="ws-pill off">No reminders</span>' : ''}</div>
           <div class="ws-meta">${st.last ? `Last order ${wsAgo(st.last)} (${wsFmtDate(st.last)})` : 'No orders yet'}${st.gap ? ` · usually every ${st.gap} days` : ''}${a.contact ? ' · ' + mEsc(a.contact) : ''}${a.reachedOut && a.reachedOut > (st.last || '') ? ` · reached out ${wsFmtDate(a.reachedOut)}` : ''}</div>
           ${st.top.length ? `<div class="ws-meta">Usually: ${st.top.map(mEsc).join(', ')}</div>` : ''}
         </div>
@@ -3111,8 +3193,9 @@ function renderWholesale() {
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
           <button class="btn btn-primary btn-sm" onclick="wsOpenOrder({accountId:'${a.id}'})">+ Order</button>
           ${st.orders ? `<button class="btn btn-secondary btn-sm" onclick="wsOpenOrder({accountId:'${a.id}', repeat:true})">↻ Same as last time</button>` : ''}
+          <button class="btn btn-secondary btn-sm" onclick="wsOpenSample('${a.id}')">🧪 Log a sample</button>
           <button class="btn btn-secondary btn-sm" onclick="wsOpenAccountModal('${a.id}')">Edit account</button>
-        </div>${history}</div>` : ''}
+        </div>${wsSamplesSectionHTML(a.id)}${history ? `<div class="ws-section-title" style="margin-top:6px;">Orders</div>${history}` : ''}</div>` : ''}
     </div>`;
   };
   page.innerHTML = `
@@ -3120,14 +3203,38 @@ function renderWholesale() {
       <div><b>${wsLbs(lbsOf(all.filter(o => (o.date || '').startsWith(month))))}</b><span>this month</span></div>
       <div><b>${wsLbs(lbsOf(all.filter(o => (o.date || '').startsWith(year))))}</b><span>${year}</span></div>
       <div><b>${open.length}</b><span>open orders</span></div>
-      <div><b>${wholesale.accounts.length}</b><span>accounts</span></div>
+      <div><b>${activeAccts.length}</b><span>active accounts</span></div>
     </div>
-    <div class="ws-section-title">Open orders</div>
-    ${open.length ? open.sort((x, y) => (x.needBy || '9999').localeCompare(y.needBy || '9999') || (x.date || '').localeCompare(y.date || '')).map(o => orderCard(o, true)).join('') : '<div class="ws-empty">No open orders. Tap “+ Order” when one comes in.</div>'}
-    ${unpaid.length ? `<div class="ws-section-title">Picked up or shipped, not paid</div>${unpaid.map(o => orderCard(o, true)).join('')}` : ''}
-    <div class="ws-acct-bar"><div class="ws-section-title">Accounts</div>
-      <label class="ws-sort">Sort by <select onchange="wsSetSort(this.value)">${WS_SORTS.map(([k, l]) => `<option value="${k}" ${wsSort === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>
-    ${accts.length ? accts.map(acctCard).join('') : '<div class="ws-empty">No accounts yet.</div>'}`;
+    ${wsSection('open', 'Open orders', open.length, open.length ? open.sort((x, y) => (x.needBy || '9999').localeCompare(y.needBy || '9999') || (x.date || '').localeCompare(y.date || '')).map(o => orderCard(o, true)).join('') : '<div class="ws-empty">No open orders. Tap “+ Order” when one comes in.</div>', true)}
+    ${wsSection('accounts', 'Active accounts', activeAccts.length,
+      (activeAccts.length ? activeAccts.map(acctCard).join('') : '<div class="ws-empty">No active accounts right now.</div>'), true,
+      `<label class="ws-sort" onclick="event.stopPropagation()">Sort by <select onchange="wsSetSort(this.value)">${WS_SORTS.map(([k, l]) => `<option value="${k}" ${wsSort === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`)}
+    ${wsSection('prospects', 'Prospects', prospects.length, prospects.length ? prospects.map(prospectCard).join('') : '<div class="ws-empty">Cafés you\u2019ve pitched show up here. Tap “🧪 Log a sample” and type a new name.</div>', false)}
+    ${inactiveAccts.length ? wsSection('inactive', 'Inactive accounts', inactiveAccts.length, `<div class="ws-hint">No order in 4+ months. They move back up as soon as they order again.</div>${inactiveAccts.map(acctCard).join('')}`, false) : ''}
+    ${wsSamples().some(wsSampleSent) ? wsSection('results', 'Sample results', null, wsSampleResultsHTML(), false) : ''}`;
+}
+
+// Collapsible sections on the Wholesale tab (open/closed is remembered on this device)
+let wsSectionsOpen = (() => { try { return JSON.parse(localStorage.getItem('rhq-ws-open') || '{}'); } catch (e) { return {}; } })();
+function wsSection(key, title, count, body, defaultOpen, right) {
+  const open = wsSectionsOpen[key] !== undefined ? wsSectionsOpen[key] : defaultOpen;
+  return `<div class="ws-sec ${open ? 'open' : ''}">
+    <div class="ws-sec-head" onclick="wsToggleSection('${key}', ${open ? 'false' : 'true'})">
+      <span class="ws-section-title" style="margin:0;"><span class="ws-caret">${open ? '▾' : '▸'}</span> ${title}${count !== null && count !== undefined ? ` <span class="ws-sec-count">${count}</span>` : ''}</span>
+      ${open && right ? right : ''}
+    </div>
+    ${open ? `<div class="ws-sec-body">${body}</div>` : ''}
+  </div>`;
+}
+function wsToggleSection(key, open) {
+  wsSectionsOpen[key] = open;
+  try { localStorage.setItem('rhq-ws-open', JSON.stringify(wsSectionsOpen)); } catch (e) {}
+  renderWholesale();
+}
+// Active = an open order, or an order in the last 4 months
+function wsAccountActive(a, st) {
+  if (wholesale.orders.some(o => o.accountId === a.id && (o.status === 'waiting' || o.status === 'roasted'))) return true;
+  return !!st.last && wsDays(st.last) <= 120;
 }
 
 // ── Sorting the Accounts list (remembered on this device) ──
@@ -3167,12 +3274,223 @@ function wsAttentionItems() {
     const parts = [nPick ? `${nPick} for pickup` : '', nShip ? `${nShip} to ship` : ''].filter(Boolean).join(', ');
     items.push({ id: 'ws-ready', sig: ready.map(o => o.id).sort().join(','), tone: 'blue', page: 'wholesale', text: `🚚 <b>${ready.length} order${ready.length === 1 ? '' : 's'}</b> roasted and ready (${parts})` });
   }
-  const unpaid = wholesale.orders.filter(o => o.status === 'delivered' && !o.paid && wsDays(o.deliveredAt || o.date) >= 14);
-  if (unpaid.length) items.push({ id: 'ws-unpaid', sig: unpaid.map(o => o.id).sort().join(','), tone: 'amber', page: 'wholesale', text: `💵 <b>${unpaid.length} order${unpaid.length === 1 ? '' : 's'}</b> picked up or shipped and not marked paid after 2 weeks` });
   const quiet = wholesale.accounts.map(a => ({ a, st: wsAccountStats(a.id) })).filter(x => x.st.quiet)
     .sort((x, y) => (wsDays(y.st.last) / y.st.gap) - (wsDays(x.st.last) / x.st.gap));
   quiet.slice(0, 3).forEach(({ a, st }) => items.push({ id: 'quiet:' + a.id, sig: st.last, reach: a.id, tone: 'blue', page: 'wholesale', text: `👋 <b>${mEsc(a.name)}</b> usually orders every ${st.gap} days. Last order was ${wsDays(st.last)} days ago` }));
   if (quiet.length > 3) items.push({ id: 'quiet-more', sig: quiet.slice(3).map(x => x.a.id).sort().join(','), tone: 'blue', page: 'wholesale', text: `👋 ${quiet.length - 3} more accounts have been quiet lately` });
+  return items;
+}
+
+// ─────────────────────────────────────────
+// SAMPLES & PROSPECTS
+// wholesale.samples = [{ id, accountId, orderId?, date, sentAt?, key, name, roastLevel, size, qty,
+//                        roasted?, feedback?: 'loved'|'okay'|'no', note?, convertedOrderId? }]
+// An account with prospect: true and no orders shows under Prospects.
+// ─────────────────────────────────────────
+const WS_SAMPLE_SIZES = ['4oz', '12oz'];
+const WS_FEEDBACK = { loved: '😍 Loved it', okay: '🙂 It was okay', no: '🙅 Not for them' };
+let wsSampleDraft = null;
+
+function wsSamples() { return wholesale.samples || (wholesale.samples = []); }
+function wsAccountSamples(id) { return wsSamples().filter(s => s.accountId === id).sort((a, b) => (b.date || '').localeCompare(a.date || '')); }
+function wsOrderSamples(orderId) { return wsSamples().filter(s => s.orderId === orderId); }
+function wsIsProspect(a) { return !!a && !!a.prospect && !wholesale.orders.some(o => o.accountId === a.id); }
+function wsSampleLabel(s) { return `${s.name}${s.roastLevel ? ' (' + s.roastLevel + ')' : ''}`; }
+function wsSampleSent(s) { return s.sentAt || (!s.orderId ? s.date : null); }
+
+// Did they order this coffee after the sample? Link the first order that has it.
+function wsCheckConversions(order) {
+  if (!order || !order.items) return;
+  wsSamples().filter(s => s.accountId === order.accountId && !s.convertedOrderId && s.orderId !== order.id && (s.date || '') <= (order.date || '9999'))
+    .forEach(s => {
+      const hit = order.items.some(it => (s.key && it.key) ? it.key === s.key : wsNorm(it.name) === wsNorm(s.name));
+      if (hit) s.convertedOrderId = order.id;
+    });
+}
+
+// Samples that are due a follow-up (sent 7+ days ago, no answer yet, not ordered)
+function wsSamplesToFollowUp() {
+  return wsSamples().filter(s => {
+    const sent = wsSampleSent(s);
+    return sent && !s.feedback && !s.convertedOrderId && wsDays(sent) >= 7;
+  }).sort((a, b) => (wsSampleSent(a) || '').localeCompare(wsSampleSent(b) || ''));
+}
+
+function wsSetFeedback(sampleId, fb) {
+  const s = wsSamples().find(x => x.id === sampleId);
+  if (!s) return;
+  s.feedback = s.feedback === fb ? null : fb;
+  if (s.feedback) s.feedbackAt = wsToday();
+  saveWholesale(); renderWholesale(); renderAttention();
+  if (s.feedback) showToast('Noted ' + WS_FEEDBACK[fb].replace(/^\S+\s/, '').toLowerCase());
+}
+function wsSampleNote(sampleId) {
+  const s = wsSamples().find(x => x.id === sampleId);
+  if (!s) return;
+  const v = prompt(`Note about the ${s.name} sample`, s.note || '');
+  if (v === null) return;
+  s.note = v.trim();
+  saveWholesale(); renderWholesale();
+}
+function wsDeleteSample(sampleId) {
+  if (!confirm('Remove this sample?')) return;
+  wholesale.samples = wsSamples().filter(s => s.id !== sampleId);
+  plannerItems.forEach(p => { if (p.wsOrders) p.wsOrders = p.wsOrders.filter(w => w.sampleId !== sampleId); });
+  saveWholesale(); renderWholesale(); renderWsWaiting(); renderAttention();
+}
+
+// ── "Log a sample" (handed over or dropped off without an order) ──
+function wsOpenSample(accountId) {
+  if (!wholesaleLoaded) { showToast('⚠️ Not connected'); return; }
+  wsSampleDraft = { accountId: accountId || null, _search: '', _newName: '', date: wsToday(), key: null, name: '', roastLevel: null, size: '4oz', qty: 1, note: '' };
+  wsRenderSampleModal();
+  openModal('modal-ws-sample');
+}
+function wsRenderSampleModal() {
+  const d = wsSampleDraft;
+  const body = document.getElementById('ws-sample-body');
+  const acct = d.accountId ? wsAccount(d.accountId) : null;
+  let acctHTML;
+  if (acct) acctHTML = `<div class="ws-chips">${wsChip(mEsc(acct.name) + ' ✕', true, 'wsSampleDraft.accountId=null; wsRenderSampleModal()')}</div>`;
+  else {
+    const q = (d._search || '').trim().toLowerCase();
+    const matches = wholesale.accounts.filter(a => !q || a.name.toLowerCase().includes(q)).slice(0, 8);
+    const exact = q && wholesale.accounts.some(a => a.name.toLowerCase() === q);
+    acctHTML = `<input class="form-input" id="ws-sample-search" placeholder="Café or person…" value="${mEsc(d._search || '')}" oninput="wsSampleDraft._search=this.value; wsRenderSampleModal(); const el=document.getElementById('ws-sample-search'); el.focus(); el.setSelectionRange(el.value.length, el.value.length);" autocomplete="off" />
+      <div class="ws-chips">${matches.map(a => wsChip(mEsc(a.name), false, `wsSampleDraft.accountId='${a.id}'; wsSampleDraft._search=''; wsRenderSampleModal()`)).join('')}
+      ${q && !exact ? wsChip('+ New prospect: ' + mEsc(d._search.trim()), false, 'wsSampleNewProspect()', 'new') : ''}</div>`;
+  }
+  const prods = wsProducts();
+  const prod = d.key ? prods.find(p => p.key === d.key) : null;
+  body.innerHTML = `
+    <div class="form-group"><label class="form-label">Who it's for</label>${acctHTML}</div>
+    <div class="form-group"><label class="form-label">Coffee</label>
+      <div class="ws-chips">${prod ? wsChip(mEsc(prod.name) + ' ✕', true, "wsSampleSet('key', null)") : prods.map(p => wsChip(mEsc(p.name), false, `wsSampleSet('key','${p.key}')`)).join('')}</div>
+      ${prod && prod.levels.length ? `<div class="ws-chips">${prod.levels.map(l => wsChip(l, d.roastLevel === l, `wsSampleSet('roastLevel','${l}')`)).join('')}</div>` : ''}
+      <div class="ws-line"><div class="ws-chips">${WS_SAMPLE_SIZES.map(s => wsChip(s, d.size === s, `wsSampleSet('size','${s}')`)).join('')}</div>
+      <div class="ws-qty"><button type="button" onclick="wsSampleSet('qty',${Math.max(1, d.qty - 1)})">−</button><span>${d.qty}</span><button type="button" onclick="wsSampleSet('qty',${d.qty + 1})">+</button></div></div></div>
+    <div class="ws-two">
+      <div class="form-group"><label class="form-label">Date given</label><input class="form-input" type="date" value="${d.date}" onchange="wsSampleDraft.date=this.value" /></div>
+      <div class="form-group"><label class="form-label">Note (optional)</label><input class="form-input" value="${mEsc(d.note)}" onchange="wsSampleDraft.note=this.value" placeholder="e.g. talked to the owner" /></div>
+    </div>`;
+}
+function wsSampleSet(field, val) {
+  const d = wsSampleDraft;
+  d[field] = val;
+  if (field === 'key') { const p = val ? wsProducts().find(x => x.key === val) : null; d.name = p ? p.name : ''; d.roastLevel = p && p.levels.length === 1 ? p.levels[0] : null; }
+  wsRenderSampleModal();
+}
+function wsSampleNewProspect() {
+  const name = (wsSampleDraft._search || '').trim();
+  if (!name) return;
+  const a = { id: genId(), name, contact: '', notes: '', prospect: true, createdAt: wsToday() };
+  wholesale.accounts.push(a);
+  wsSampleDraft._newAccount = a.id;
+  wsSampleDraft.accountId = a.id; wsSampleDraft._search = '';
+  wsRenderSampleModal();
+}
+function wsCancelSample() {
+  const d = wsSampleDraft;
+  if (d && d._newAccount && !wsSamples().some(s => s.accountId === d._newAccount) && !wholesale.orders.some(o => o.accountId === d._newAccount)) {
+    wholesale.accounts = wholesale.accounts.filter(a => a.id !== d._newAccount);
+  }
+  wsSampleDraft = null;
+  closeModal('modal-ws-sample');
+}
+function wsSaveSample() {
+  const d = wsSampleDraft;
+  if (!d.accountId) { showToast('Pick who it\u2019s for'); return; }
+  if (!d.key) { showToast('Pick a coffee'); return; }
+  const prod = wsProducts().find(p => p.key === d.key);
+  if (prod && prod.levels.length > 1 && !d.roastLevel) { showToast('Pick a roast level'); return; }
+  wsSamples().push({ id: genId(), accountId: d.accountId, date: d.date || wsToday(), sentAt: d.date || wsToday(), key: d.key, name: d.name, roastLevel: d.roastLevel || null, size: d.size, qty: d.qty, note: (d.note || '').trim() });
+  saveWholesale();
+  wsSampleDraft = null;
+  closeModal('modal-ws-sample');
+  renderWholesale(); renderAttention();
+  showToast('🧪 Sample logged — I\u2019ll remind you to follow up in a week');
+}
+
+// ── Samples inside the order modal ──
+function wsDraftAddSample() { (wsDraft.samples || (wsDraft.samples = [])).push({ key: null, name: '', roastLevel: null, size: '4oz', qty: 1 }); wsRenderOrderModal(); }
+function wsDraftSampleSet(i, field, val) {
+  const s = wsDraft.samples[i];
+  if (!s) return;
+  s[field] = val;
+  if (field === 'key') { const p = val ? wsProducts().find(x => x.key === val) : null; s.name = p ? p.name : ''; s.roastLevel = p && p.levels.length === 1 ? p.levels[0] : null; }
+  wsRenderOrderModal();
+}
+function wsDraftRemoveSample(i) { wsDraft.samples.splice(i, 1); wsRenderOrderModal(); }
+function wsDraftSamplesHTML() {
+  const d = wsDraft;
+  const prods = wsProducts();
+  const rows = (d.samples || []).map((s, i) => {
+    const prod = s.key ? prods.find(p => p.key === s.key) : null;
+    return `<div class="ws-item ws-sample-item">
+      <div class="ws-item-head"><span class="form-label">🧪 Sample</span><button type="button" class="btn-ghost" onclick="wsDraftRemoveSample(${i})">✕</button></div>
+      <div class="ws-chips">${prod ? wsChip(mEsc(prod.name) + ' ✕', true, `wsDraftSampleSet(${i},'key',null)`) : prods.map(p => wsChip(mEsc(p.name), false, `wsDraftSampleSet(${i},'key','${p.key}')`)).join('')}</div>
+      ${prod && prod.levels.length ? `<div class="ws-chips">${prod.levels.map(l => wsChip(l, s.roastLevel === l, `wsDraftSampleSet(${i},'roastLevel','${l}')`)).join('')}</div>` : ''}
+      <div class="ws-line"><div class="ws-chips">${WS_SAMPLE_SIZES.map(z => wsChip(z, s.size === z, `wsDraftSampleSet(${i},'size','${z}')`)).join('')}</div>
+      <div class="ws-qty"><button type="button" onclick="wsDraftSampleSet(${i},'qty',${Math.max(1, s.qty - 1)})">−</button><span>${s.qty}</span><button type="button" onclick="wsDraftSampleSet(${i},'qty',${s.qty + 1})">+</button></div></div>
+    </div>`;
+  }).join('');
+  return rows + `<button type="button" class="btn btn-secondary btn-sm" onclick="wsDraftAddSample()" style="margin:0 0 14px 8px;">🧪 + Add a sample</button>`;
+}
+// Called from wsSaveOrder after the order is stored
+function wsSyncOrderSamples(order, draftSamples) {
+  const keep = new Set();
+  (draftSamples || []).filter(s => s.key).forEach(s => {
+    let rec = s.id ? wsSamples().find(x => x.id === s.id) : null;
+    if (!rec) { rec = { id: genId(), accountId: order.accountId, orderId: order.id }; wsSamples().push(rec); }
+    Object.assign(rec, { accountId: order.accountId, orderId: order.id, date: order.date || wsToday(), key: s.key, name: s.name, roastLevel: s.roastLevel || null, size: s.size, qty: Math.max(1, +s.qty || 1) });
+    if (order.status === 'delivered' && !rec.sentAt) rec.sentAt = order.deliveredAt || order.date;
+    keep.add(rec.id);
+  });
+  wholesale.samples = wsSamples().filter(s => s.orderId !== order.id || keep.has(s.id));
+}
+
+// ── Account card section ──
+function wsSamplesSectionHTML(accountId) {
+  const list = wsAccountSamples(accountId);
+  if (!list.length) return '';
+  return `<div class="ws-section-title" style="margin-top:6px;">Samples</div>` + list.map(s => {
+    const sent = wsSampleSent(s);
+    const conv = s.convertedOrderId ? '<span class="ws-pill roasted">Ordered it ✓</span>' : '';
+    const state = sent ? `given ${wsFmtDate(sent)}` : 'goes out with their order';
+    return `<div class="ws-sample">
+      <div><b>${mEsc(wsSampleLabel(s))}</b> ${s.size}${s.qty > 1 ? ' ×' + s.qty : ''} <span class="ws-meta">· ${state}</span> ${conv}
+        ${s.note ? `<div class="ws-meta">📝 ${mEsc(s.note)}</div>` : ''}</div>
+      <div class="ws-chips" style="margin:4px 0 0;">${Object.entries(WS_FEEDBACK).map(([k, l]) => wsChip(l, s.feedback === k, `wsSetFeedback('${s.id}','${k}')`)).join('')}
+        <button class="btn-ghost" title="Note" onclick="wsSampleNote('${s.id}')">📝</button><button class="btn-ghost" title="Remove" onclick="wsDeleteSample('${s.id}')">✕</button></div>
+    </div>`;
+  }).join('');
+}
+
+// ── Sample results by coffee ──
+function wsSampleResultsHTML() {
+  const by = {};
+  wsSamples().filter(s => wsSampleSent(s)).forEach(s => {
+    const k = s.name;
+    const r = by[k] || (by[k] = { sent: 0, ordered: 0, loved: 0 });
+    r.sent++; if (s.convertedOrderId) r.ordered++; if (s.feedback === 'loved') r.loved++;
+  });
+  const rows = Object.entries(by).sort((a, b) => b[1].sent - a[1].sent);
+  if (!rows.length) return '';
+  return `<div class="ws-results">
+    <div class="ws-results-row head"><span>Coffee</span><span>Given</span><span>Loved</span><span>Ordered</span></div>
+    ${rows.map(([name, r]) => `<div class="ws-results-row"><span>${mEsc(name)}</span><span>${r.sent}</span><span>${r.loved}</span><span>${r.ordered}${r.sent ? ` <span class="ws-meta">(${Math.round(r.ordered / r.sent * 100)}%)</span>` : ''}</span></div>`).join('')}</div>`;
+}
+
+// ── Needs attention ──
+function wsSampleAttentionItems() {
+  const due = wsSamplesToFollowUp();
+  const items = due.slice(0, 3).map(s => {
+    const a = wsAccount(s.accountId) || { name: '?' };
+    return { id: 'sample:' + s.id, sig: 'open', tone: 'blue', page: 'wholesale',
+      text: `🧪 Ask <b>${mEsc(a.name)}</b> how they liked the <b>${mEsc(s.name)}</b> sample (${wsDays(wsSampleSent(s))} days ago)`,
+      buttons: Object.entries(WS_FEEDBACK).map(([k, l]) => ({ label: l.split(' ')[0], title: l.replace(/^\S+\s/, ''), onclick: `wsSetFeedback('${s.id}','${k}')` })) };
+  });
+  if (due.length > 3) items.push({ id: 'sample-more', sig: due.slice(3).map(s => s.id).join(','), tone: 'blue', page: 'wholesale', text: `🧪 ${due.length - 3} more samples to follow up on` });
   return items;
 }
 
@@ -3304,7 +3622,7 @@ function pickupLabelHTML(o, n, of, printer) {
   const a = wsAccount(o.accountId) || { name: '?' };
   const color = printer === 'color';
   const logo = color ? wsLogos[a.id] : null;
-  const items = o.items || [];
+  const items = (o.items || []).concat(wsOrderSamples(o.id).map(sm => ({ name: '🧪 ' + sm.name + ' sample', roastLevel: sm.roastLevel, size: sm.size, qty: sm.qty })));
   const nameLen = Math.max(6, a.name.length);
   const bigName = Math.max(color ? 15 : 20, Math.min(color ? 30 : 40, Math.floor((color ? 560 : 640) / nameLen)));
   const head = `<div class="pl-for">Roasted for</div>` + (logo
@@ -3437,6 +3755,7 @@ function renderAttention() {
   } catch (e) { console.error('Attention pricing check', e); }
   // Wholesale orders, payments and quiet accounts
   try { wsAttentionItems().forEach(x => items.push(x)); } catch (e) { console.error('Attention wholesale check', e); }
+  try { if (wholesaleLoaded) wsSampleAttentionItems().forEach(x => items.push(x)); } catch (e) { console.error('Attention samples check', e); }
   // 4. Saved roast plan waiting
   try {
     const q = JSON.parse(localStorage.getItem('rhq-queue') || '[]');
@@ -3476,7 +3795,7 @@ function renderAttention() {
     } else if (attnChoosing === it.id) {
       right = `<button class="btn btn-secondary btn-sm" onclick="event.stopPropagation(); attnDismiss('${it.id}','week')">Snooze 1 week</button><button class="btn btn-secondary btn-sm" onclick="event.stopPropagation(); attnDismiss('${it.id}','change')">Hide until it changes</button><button class="attn-x" onclick="event.stopPropagation(); attnChoose(null)">✕</button>`;
     } else {
-      right = `${it.reach ? `<button class="btn btn-secondary btn-sm" onclick="event.stopPropagation(); wsReachedOut('${it.reach}')">Reached out ✓</button>` : ''}<span class="attn-go">${it.action ? 'Download ↓' : 'View →'}</span>${it.id && !it.fixed ? `<button class="attn-x" title="Snooze or hide" onclick="event.stopPropagation(); attnChoose('${it.id}')">✕</button>` : ''}`;
+      right = `${(it.buttons || []).map(b => `<button class="btn btn-secondary btn-sm attn-emoji" title="${b.title || ''}" onclick="event.stopPropagation(); ${b.onclick}">${b.label}</button>`).join('')}${it.reach ? `<button class="btn btn-secondary btn-sm" onclick="event.stopPropagation(); wsReachedOut('${it.reach}')">Reached out ✓</button>` : ''}<span class="attn-go">${it.action ? 'Download ↓' : 'View →'}</span>${it.id && !it.fixed ? `<button class="attn-x" title="Snooze or hide" onclick="event.stopPropagation(); attnChoose('${it.id}')">✕</button>` : ''}`;
     }
     return `<div class="attn-item ${it.tone} ${snoozedInfo ? 'snoozed' : ''}" onclick="${go}"><span>${it.text}</span><span class="attn-right">${right}</span></div>`;
   };
